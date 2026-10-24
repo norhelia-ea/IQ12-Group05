@@ -1,0 +1,100 @@
+import { test, expect } from "@playwright/test";
+import { fileURLToPath } from "node:url";
+
+for (const viewport of [
+  { width: 1920, height: 1080 },
+  { width: 1470, height: 956 },
+  { width: 1280, height: 800 },
+  { width: 1024, height: 768 },
+  { width: 768, height: 1024 },
+  { width: 390, height: 844 },
+  { width: 320, height: 740 },
+]) {
+  test(`original compact pages at 100% zoom: ${viewport.width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    const requests: string[] = [];
+    page.on("request", (request) => {
+      if (request.method() === "POST" && /\/api\/ai\//.test(request.url()))
+        requests.push(request.url());
+    });
+    await page.goto("/");
+    await expect(
+      page.getByRole("heading", { name: "Exploring Q00" }),
+    ).toBeVisible();
+    for (const name of ["Engagement Progress", "Score Analysis", "Home"]) {
+      await page.getByRole("button", { name, exact: true }).click();
+      await expect(
+        page.getByRole("heading", { name, exact: true }),
+      ).toBeVisible();
+      if (name === "Score Analysis")
+        await expect(page.locator("table")).toBeVisible();
+      if (name === "Home") {
+        await expect(
+          page.getByRole("heading", { name: "Your current progress" }),
+        ).toBeVisible();
+        await expect(
+          page.locator(".team-progress-list button").first(),
+        ).toBeVisible();
+      }
+      const sizes = await page.evaluate(() => {
+        const main = document.querySelector("main")!;
+        const sidebar = document.querySelector(".sidebar")!;
+        return {
+          zoom: window.visualViewport?.scale,
+          root: getComputedStyle(document.documentElement).fontSize,
+          body: getComputedStyle(document.body).fontSize,
+          fits: document.documentElement.scrollWidth <= window.innerWidth + 1,
+          main: main.getBoundingClientRect().width,
+          available: window.innerWidth - sidebar.getBoundingClientRect().width,
+          sidebar: sidebar.getBoundingClientRect().width,
+        };
+      });
+      expect(sizes.zoom).toBe(1);
+      expect(sizes.root).toBe("13px");
+      expect(sizes.body).toBe("13px");
+      expect(sizes.fits, `${name} must fit ${viewport.width}px`).toBe(true);
+      expect(
+        Math.abs(sizes.main - Math.min(sizes.available, 1640)),
+      ).toBeLessThanOrEqual(2);
+      const sidebarWidth =
+        viewport.width >= 1550
+          ? 245
+          : viewport.width > 1200
+            ? 228
+            : viewport.width > 900
+              ? 190
+              : viewport.width > 600
+                ? 70
+                : 55;
+      expect(sizes.sidebar).toBe(sidebarWidth);
+      if ([1470, 390].includes(viewport.width)) {
+        await page.screenshot({
+          path: fileURLToPath(
+            new URL(
+              `../../runtime/screenshots/compact-${name.replaceAll(" ", "-").toLowerCase()}-${viewport.width}.png`,
+              import.meta.url,
+            ),
+          ),
+          fullPage: true,
+        });
+      }
+    }
+    await page
+      .getByRole("button", { name: "Engagement Progress", exact: true })
+      .click();
+    await page
+      .getByRole("button", { name: "Next pattern", exact: true })
+      .click();
+    await expect(
+      page.getByRole("img", { name: /Connected|Unique Relationship/ }),
+    ).toBeVisible();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth + 1,
+      ),
+    ).toBe(true);
+    expect(requests).toEqual([]);
+  });
+}

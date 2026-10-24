@@ -1,0 +1,23 @@
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+RUNTIME = ROOT / "runtime"
+QUESTIONS = [f"Q{i:02d}" for i in range(13)]
+TEAMS = ["Nursing", "Emergency Services", "Clinical Operations", "Pharmacy", "Laboratory", "Diagnostic Imaging", "Administration", "Finance", "Human Resources", "Information Technology", "Facilities and Operations"]
+WORDING = [
+    "How satisfied are you with your company as a place to work?",
+    "I know what is expected of me at work.",
+    "I have the materials and equipment I need to do my work right.",
+    "At work, I have the opportunity to do what I do best every day.",
+    "In the last seven days, I have received recognition or praise for doing good work.",
+    "My supervisor, or someone at work, seems to care about me as a person.",
+    "There is someone at work who encourages my development.",
+    "At work, my opinions seem to count.",
+    "The mission or purpose of my company makes me feel my job is important.",
+    "My associates or fellow employees are committed to doing quality work.",
+    "I have a best friend at work.",
+    "In the last six months, someone at work has talked to me about my progress.",
+    "This last year, I have had opportunities at work to learn and grow.",
+]
+SHORT = ["Overall satisfaction", "Clear expectations", "Resources & equipment", "Using strengths", "Recognition", "Personal support", "Development", "Employee voice", "Purpose", "Commitment to quality", "Connection", "Progress conversations", "Learning & growth"]
+HIERARCHY = ["Overall Satisfaction"] + ["Basic Needs"] * 2 + ["Individual"] * 4 + ["Teamwork"] * 4 + ["Growth"] * 2

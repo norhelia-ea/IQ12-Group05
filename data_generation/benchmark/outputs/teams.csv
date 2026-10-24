@@ -1,0 +1,221 @@
+team_id,team_name,organization_id
+BM-O01-T01,Nursing,BM-O01
+BM-O01-T02,Emergency Services,BM-O01
+BM-O01-T03,Clinical Operations,BM-O01
+BM-O01-T04,Pharmacy,BM-O01
+BM-O01-T05,Laboratory,BM-O01
+BM-O01-T06,Diagnostic Imaging,BM-O01
+BM-O01-T07,Administration,BM-O01
+BM-O01-T08,Finance,BM-O01
+BM-O01-T09,Human Resources,BM-O01
+BM-O01-T10,Information Technology,BM-O01
+BM-O01-T11,Facilities and Operations,BM-O01
+BM-O02-T01,Nursing,BM-O02
+BM-O02-T02,Emergency Services,BM-O02
+BM-O02-T03,Clinical Operations,BM-O02
+BM-O02-T04,Pharmacy,BM-O02
+BM-O02-T05,Laboratory,BM-O02
+BM-O02-T06,Diagnostic Imaging,BM-O02
+BM-O02-T07,Administration,BM-O02
+BM-O02-T08,Finance,BM-O02
+BM-O02-T09,Human Resources,BM-O02
+BM-O02-T10,Information Technology,BM-O02
+BM-O02-T11,Facilities and Operations,BM-O02
+BM-O03-T01,Nursing,BM-O03
+BM-O03-T02,Emergency Services,BM-O03
+BM-O03-T03,Clinical Operations,BM-O03
+BM-O03-T04,Pharmacy,BM-O03
+BM-O03-T05,Laboratory,BM-O03
+BM-O03-T06,Diagnostic Imaging,BM-O03
+BM-O03-T07,Administration,BM-O03
+BM-O03-T08,Finance,BM-O03
+BM-O03-T09,Human Resources,BM-O03
+BM-O03-T10,Information Technology,BM-O03
+BM-O03-T11,Facilities and Operations,BM-O03
+BM-O04-T01,Nursing,BM-O04
+BM-O04-T02,Emergency Services,BM-O04
+BM-O04-T03,Clinical Operations,BM-O04
+BM-O04-T04,Pharmacy,BM-O04
+BM-O04-T05,Laboratory,BM-O04
+BM-O04-T06,Diagnostic Imaging,BM-O04
+BM-O04-T07,Administration,BM-O04
+BM-O04-T08,Finance,BM-O04
+BM-O04-T09,Human Resources,BM-O04
+BM-O04-T10,Information Technology,BM-O04
+BM-O04-T11,Facilities and Operations,BM-O04
+BM-O05-T01,Nursing,BM-O05
+BM-O05-T02,Emergency Services,BM-O05
+BM-O05-T03,Clinical Operations,BM-O05
+BM-O05-T04,Pharmacy,BM-O05
+BM-O05-T05,Laboratory,BM-O05
+BM-O05-T06,Diagnostic Imaging,BM-O05
+BM-O05-T07,Administration,BM-O05
+BM-O05-T08,Finance,BM-O05
+BM-O05-T09,Human Resources,BM-O05
+BM-O05-T10,Information Technology,BM-O05
+BM-O05-T11,Facilities and Operations,BM-O05
+BM-O06-T01,Nursing,BM-O06
+BM-O06-T02,Emergency Services,BM-O06
+BM-O06-T03,Clinical Operations,BM-O06
+BM-O06-T04,Pharmacy,BM-O06
+BM-O06-T05,Laboratory,BM-O06
+BM-O06-T06,Diagnostic Imaging,BM-O06
+BM-O06-T07,Administration,BM-O06
+BM-O06-T08,Finance,BM-O06
+BM-O06-T09,Human Resources,BM-O06
+BM-O06-T10,Information Technology,BM-O06
+BM-O06-T11,Facilities and Operations,BM-O06
+BM-O07-T01,Nursing,BM-O07
+BM-O07-T02,Emergency Services,BM-O07
+BM-O07-T03,Clinical Operations,BM-O07
+BM-O07-T04,Pharmacy,BM-O07
+BM-O07-T05,Laboratory,BM-O07
+BM-O07-T06,Diagnostic Imaging,BM-O07
+BM-O07-T07,Administration,BM-O07
+BM-O07-T08,Finance,BM-O07
+BM-O07-T09,Human Resources,BM-O07
+BM-O07-T10,Information Technology,BM-O07
+BM-O07-T11,Facilities and Operations,BM-O07
+BM-O08-T01,Nursing,BM-O08
+BM-O08-T02,Emergency Services,BM-O08
+BM-O08-T03,Clinical Operations,BM-O08
+BM-O08-T04,Pharmacy,BM-O08
+BM-O08-T05,Laboratory,BM-O08
+BM-O08-T06,Diagnostic Imaging,BM-O08
+BM-O08-T07,Administration,BM-O08
+BM-O08-T08,Finance,BM-O08
+BM-O08-T09,Human Resources,BM-O08
+BM-O08-T10,Information Technology,BM-O08
+BM-O08-T11,Facilities and Operations,BM-O08
+BM-O09-T01,Nursing,BM-O09
+BM-O09-T02,Emergency Services,BM-O09
+BM-O09-T03,Clinical Operations,BM-O09
+BM-O09-T04,Pharmacy,BM-O09
+BM-O09-T05,Laboratory,BM-O09
+BM-O09-T06,Diagnostic Imaging,BM-O09
+BM-O09-T07,Administration,BM-O09
+BM-O09-T08,Finance,BM-O09
+BM-O09-T09,Human Resources,BM-O09
+BM-O09-T10,Information Technology,BM-O09
+BM-O09-T11,Facilities and Operations,BM-O09
+BM-O10-T01,Nursing,BM-O10
+BM-O10-T02,Emergency Services,BM-O10
+BM-O10-T03,Clinical Operations,BM-O10
+BM-O10-T04,Pharmacy,BM-O10
+BM-O10-T05,Laboratory,BM-O10
+BM-O10-T06,Diagnostic Imaging,BM-O10
+BM-O10-T07,Administration,BM-O10
+BM-O10-T08,Finance,BM-O10
+BM-O10-T09,Human Resources,BM-O10
+BM-O10-T10,Information Technology,BM-O10
+BM-O10-T11,Facilities and Operations,BM-O10
+BM-O11-T01,Nursing,BM-O11
+BM-O11-T02,Emergency Services,BM-O11
+BM-O11-T03,Clinical Operations,BM-O11
+BM-O11-T04,Pharmacy,BM-O11
+BM-O11-T05,Laboratory,BM-O11
+BM-O11-T06,Diagnostic Imaging,BM-O11
+BM-O11-T07,Administration,BM-O11
+BM-O11-T08,Finance,BM-O11
+BM-O11-T09,Human Resources,BM-O11
+BM-O11-T10,Information Technology,BM-O11
+BM-O11-T11,Facilities and Operations,BM-O11
+BM-O12-T01,Nursing,BM-O12
+BM-O12-T02,Emergency Services,BM-O12
+BM-O12-T03,Clinical Operations,BM-O12
+BM-O12-T04,Pharmacy,BM-O12
+BM-O12-T05,Laboratory,BM-O12
+BM-O12-T06,Diagnostic Imaging,BM-O12
+BM-O12-T07,Administration,BM-O12
+BM-O12-T08,Finance,BM-O12
+BM-O12-T09,Human Resources,BM-O12
+BM-O12-T10,Information Technology,BM-O12
+BM-O12-T11,Facilities and Operations,BM-O12
+BM-O13-T01,Nursing,BM-O13
+BM-O13-T02,Emergency Services,BM-O13
+BM-O13-T03,Clinical Operations,BM-O13
+BM-O13-T04,Pharmacy,BM-O13
+BM-O13-T05,Laboratory,BM-O13
+BM-O13-T06,Diagnostic Imaging,BM-O13
+BM-O13-T07,Administration,BM-O13
+BM-O13-T08,Finance,BM-O13
+BM-O13-T09,Human Resources,BM-O13
+BM-O13-T10,Information Technology,BM-O13
+BM-O13-T11,Facilities and Operations,BM-O13
+BM-O14-T01,Nursing,BM-O14
+BM-O14-T02,Emergency Services,BM-O14
+BM-O14-T03,Clinical Operations,BM-O14
+BM-O14-T04,Pharmacy,BM-O14
+BM-O14-T05,Laboratory,BM-O14
+BM-O14-T06,Diagnostic Imaging,BM-O14
+BM-O14-T07,Administration,BM-O14
+BM-O14-T08,Finance,BM-O14
+BM-O14-T09,Human Resources,BM-O14
+BM-O14-T10,Information Technology,BM-O14
+BM-O14-T11,Facilities and Operations,BM-O14
+BM-O15-T01,Nursing,BM-O15
+BM-O15-T02,Emergency Services,BM-O15
+BM-O15-T03,Clinical Operations,BM-O15
+BM-O15-T04,Pharmacy,BM-O15
+BM-O15-T05,Laboratory,BM-O15
+BM-O15-T06,Diagnostic Imaging,BM-O15
+BM-O15-T07,Administration,BM-O15
+BM-O15-T08,Finance,BM-O15
+BM-O15-T09,Human Resources,BM-O15
+BM-O15-T10,Information Technology,BM-O15
+BM-O15-T11,Facilities and Operations,BM-O15
+BM-O16-T01,Nursing,BM-O16
+BM-O16-T02,Emergency Services,BM-O16
+BM-O16-T03,Clinical Operations,BM-O16
+BM-O16-T04,Pharmacy,BM-O16
+BM-O16-T05,Laboratory,BM-O16
+BM-O16-T06,Diagnostic Imaging,BM-O16
+BM-O16-T07,Administration,BM-O16
+BM-O16-T08,Finance,BM-O16
+BM-O16-T09,Human Resources,BM-O16
+BM-O16-T10,Information Technology,BM-O16
+BM-O16-T11,Facilities and Operations,BM-O16
+BM-O17-T01,Nursing,BM-O17
+BM-O17-T02,Emergency Services,BM-O17
+BM-O17-T03,Clinical Operations,BM-O17
+BM-O17-T04,Pharmacy,BM-O17
+BM-O17-T05,Laboratory,BM-O17
+BM-O17-T06,Diagnostic Imaging,BM-O17
+BM-O17-T07,Administration,BM-O17
+BM-O17-T08,Finance,BM-O17
+BM-O17-T09,Human Resources,BM-O17
+BM-O17-T10,Information Technology,BM-O17
+BM-O17-T11,Facilities and Operations,BM-O17
+BM-O18-T01,Nursing,BM-O18
+BM-O18-T02,Emergency Services,BM-O18
+BM-O18-T03,Clinical Operations,BM-O18
+BM-O18-T04,Pharmacy,BM-O18
+BM-O18-T05,Laboratory,BM-O18
+BM-O18-T06,Diagnostic Imaging,BM-O18
+BM-O18-T07,Administration,BM-O18
+BM-O18-T08,Finance,BM-O18
+BM-O18-T09,Human Resources,BM-O18
+BM-O18-T10,Information Technology,BM-O18
+BM-O18-T11,Facilities and Operations,BM-O18
+BM-O19-T01,Nursing,BM-O19
+BM-O19-T02,Emergency Services,BM-O19
+BM-O19-T03,Clinical Operations,BM-O19
+BM-O19-T04,Pharmacy,BM-O19
+BM-O19-T05,Laboratory,BM-O19
+BM-O19-T06,Diagnostic Imaging,BM-O19
+BM-O19-T07,Administration,BM-O19
+BM-O19-T08,Finance,BM-O19
+BM-O19-T09,Human Resources,BM-O19
+BM-O19-T10,Information Technology,BM-O19
+BM-O19-T11,Facilities and Operations,BM-O19
+BM-O20-T01,Nursing,BM-O20
+BM-O20-T02,Emergency Services,BM-O20
+BM-O20-T03,Clinical Operations,BM-O20
+BM-O20-T04,Pharmacy,BM-O20
+BM-O20-T05,Laboratory,BM-O20
+BM-O20-T06,Diagnostic Imaging,BM-O20
+BM-O20-T07,Administration,BM-O20
+BM-O20-T08,Finance,BM-O20
+BM-O20-T09,Human Resources,BM-O20
+BM-O20-T10,Information Technology,BM-O20
+BM-O20-T11,Facilities and Operations,BM-O20

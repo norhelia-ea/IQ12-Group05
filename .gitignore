@@ -1,0 +1,107 @@
+# Local Python environments
+.venv/
+venv/
+env/
+
+# Local environment variables; retain the secret-free template
+.env
+.env.*
+!.env.example
+.envrc
+.npmrc
+.pypirc
+.netrc
+.git-credentials
+
+# Credentials and private key material
+.aws/
+.azure/
+.ssh/
+.secrets/
+secrets/
+credentials/
+credentials.json
+credentials.*.json
+service-account*.json
+service_account*.json
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_dsa
+id_ecdsa
+id_ed25519
+
+# Local assistant configuration and machine-specific state
+.codex/
+.agents/
+.Rhistory
+.RData
+.Ruserdata
+.python_history
+.bash_history
+.zsh_history
+.lesshst
+
+# Python caches, packaging output, and test artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.cache/
+.ipynb_checkpoints/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+*.egg-info/
+build/
+dist/
+
+# Generated output and temporary files
+outputs/
+# Only the eight reviewed, reproducible synthetic datasets belong in Git.
+!data_generation/willowmere/outputs/
+data_generation/willowmere/outputs/*
+!data_generation/willowmere/outputs/organizations.csv
+!data_generation/willowmere/outputs/teams.csv
+!data_generation/willowmere/outputs/questions.csv
+!data_generation/willowmere/outputs/synthetic_engagement.csv
+!data_generation/benchmark/outputs/
+data_generation/benchmark/outputs/*
+!data_generation/benchmark/outputs/organizations.csv
+!data_generation/benchmark/outputs/teams.csv
+!data_generation/benchmark/outputs/questions.csv
+!data_generation/benchmark/outputs/synthetic_engagement.csv
+generated/
+tmp/
+temp/
+*.log
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+*.bak
+*.orig
+
+# Local databases, conversation history, and their journals
+*.db
+*.sqlite
+*.sqlite3
+*-wal
+*-shm
+*-journal
+
+# macOS metadata
+.DS_Store
+._*
+
+# Application dependencies, local state, and browser-test artifacts
+node_modules/
+runtime/
+frontend/test-results/
+frontend/playwright-report/
+*.tsbuildinfo
