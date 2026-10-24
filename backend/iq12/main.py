@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from fastapi import FastAPI, HTTPException, Cookie, Depends, Response, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from .config import ROOT, RUNTIME
+from .config import ROOT, RAG_DIR, allowed_origins, secure_cookies
 from .data import DataRepository
 from .storage import Store
 from .schemas import SessionInput, StatusInput, GrantInput, AIInput, ChatInput
@@ -30,7 +30,7 @@ def ai():
 @app.middleware("http")
 async def origin_check(request: Request, call_next):
     origin = request.headers.get("origin")
-    if request.method not in {"GET","HEAD","OPTIONS"} and origin and origin not in {"http://127.0.0.1:8000","http://localhost:8000","http://127.0.0.1:5173","http://localhost:5173"}:
+    if request.method not in {"GET","HEAD","OPTIONS"} and origin and origin not in allowed_origins():
         return JSONResponse({"detail":"Origin not permitted"},status_code=403)
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
@@ -97,7 +97,7 @@ def select_session(body:SessionInput,response:Response):
     token = secrets.token_urlsafe(32)
     with store().db() as db:
         db.execute("INSERT INTO sessions VALUES (?,?,?)",(token,body.profile,datetime.now(timezone.utc).isoformat()))
-    response.set_cookie("iq12_session",token,httponly=True,samesite="strict",max_age=28800)
+    response.set_cookie("iq12_session",token,httponly=True,samesite="strict",max_age=28800,secure=secure_cookies())
     return {"profile":body.profile}
 
 @app.get("/api/bootstrap")
@@ -108,7 +108,7 @@ def bootstrap(person=Depends(profile)):
         ensure_team(person,person)
     return {"organization":"Willowmere Health","profile":person,"role":"Cross-team manager" if person=="coordinator" else "Team manager",
             "teams":teams,"years":list(range(2022,2027)),"questions":repo.question_metadata(),
-            "knowledge_ready":(RUNTIME/"rag-chunks.json").is_file()}
+            "knowledge_ready":(RAG_DIR/"rag-chunks.json").is_file()}
 
 @app.get("/api/scores")
 def scores(team_id:str="all",year:int=Query(default=2026,ge=2022,le=2026),person=Depends(profile)):

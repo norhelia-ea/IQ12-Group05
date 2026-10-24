@@ -6,7 +6,7 @@ import re
 import numpy as np
 from pypdf import PdfReader
 from .client import azure_client, AIUnavailable
-from ..config import ROOT, RUNTIME
+from ..config import ROOT, RAG_DIR
 
 CORPUS = [
     ("Goal Prompting/01_Gallup_Employee_Engagement_Hierarchy.pdf", "Gallup: Elements of Engagement", None),
@@ -49,7 +49,7 @@ def corpus_fingerprint():
     return digest.hexdigest()
 
 def build_index():
-    RUNTIME.mkdir(exist_ok=True)
+    RAG_DIR.mkdir(parents=True,exist_ok=True)
     chunks = extract_chunks()
     client = azure_client()
     vectors = []
@@ -64,8 +64,8 @@ def build_index():
     if matrix.shape != (len(chunks),1536) or not np.isfinite(matrix).all():
         raise AIUnavailable("The embedding index did not pass validation.")
     matrix /= np.maximum(np.linalg.norm(matrix,axis=1,keepdims=True),1e-12)
-    np.save(RUNTIME/"rag-vectors.npy",matrix,allow_pickle=False)
-    (RUNTIME/"rag-chunks.json").write_text(json.dumps({"fingerprint": corpus_fingerprint(), "model": "text-embedding-3-small", "chunks": chunks}))
+    np.save(RAG_DIR/"rag-vectors.npy",matrix,allow_pickle=False)
+    (RAG_DIR/"rag-chunks.json").write_text(json.dumps({"fingerprint": corpus_fingerprint(), "model": "text-embedding-3-small", "chunks": chunks}))
     return {"sources": len(CORPUS), "chunks": len(chunks), "dimensions": matrix.shape[1], "embedding_requests": (len(chunks)+63)//64}
 
 class Retriever:
@@ -77,12 +77,12 @@ class Retriever:
         if self.loaded:
             return
         try:
-            data = json.loads((RUNTIME/"rag-chunks.json").read_text())
+            data = json.loads((RAG_DIR/"rag-chunks.json").read_text())
             if data["fingerprint"] != corpus_fingerprint():
                 raise AIUnavailable("The source documents changed. Rebuild the knowledge index before generating explanations.")
             self.chunks = data["chunks"]
             self.fingerprint = data["fingerprint"]
-            self.vectors = np.load(RUNTIME/"rag-vectors.npy",allow_pickle=False)
+            self.vectors = np.load(RAG_DIR/"rag-vectors.npy",allow_pickle=False)
             self.loaded = True
         except FileNotFoundError:
             raise AIUnavailable("The reference knowledge index is not ready. Run the documented indexing command first.") from None

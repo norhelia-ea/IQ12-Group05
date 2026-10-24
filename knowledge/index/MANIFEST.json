@@ -1,0 +1,7 @@
+{
+  "provenance": "Existing GWU text-embedding-3-small index of the curated reference PDFs only. Verified byte-for-byte against freshly extracted source passages; no user conversations or credentials. No embedding requests made during deployment preparation.",
+  "sha256": {
+    "rag-chunks.json": "f11de8e6aeaf462018f49af9d2cc1c9434e960af15c4d513e01a786e90ab05a1",
+    "rag-vectors.npy": "b94dd2e41605da715807e0b551336fbc1d6e45d17ca81bd8a805cc3421a13695"
+  }
+}

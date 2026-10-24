@@ -21,7 +21,9 @@ npm --prefix frontend run build
 The reviewed synthetic CSVs are included, so deterministic application features
 can run immediately after installation. Do not regenerate them during setup.
 Virtual environments, dependencies, production builds, local databases, saved
-conversations and the local RAG index are intentionally excluded from Git.
+conversations and the local RAG index are intentionally excluded from Git. A
+separate validated reference-only index is included in `knowledge/index/` for
+deployment; it contains no local application state or credentials.
 
 ## Configure AI securely
 
@@ -46,8 +48,16 @@ variable securely through the backend's launch environment. `.env.example` is a
 secret-free reference template; the backend **does not automatically load `.env`**.
 The endpoint field in that template does not override the fixed backend endpoint.
 
-A fresh clone has no embeddings index. After configuring authorized access,
-explicitly build the local index once if you want grounded AI features:
+Local startup defaults to the index in ignored `runtime/`. On a fresh clone,
+reuse the included reference index without making embedding requests by setting
+this variable in the same terminal before `./start.sh`:
+
+```sh
+export IQ12_RAG_DIR="$PWD/knowledge/index"
+```
+
+Alternatively, to deliberately build a new local index after configuring authorized
+access, leave `IQ12_RAG_DIR` unset and run:
 
 ```sh
 .venv/bin/python scripts/index_knowledge.py
@@ -78,6 +88,10 @@ source code, browser fields, logs or shell commands. No key is sent to the front
 The endpoint is fixed to `https://gw-sb-05.openai.azure.com/`.
 
 ## Development
+
+For a single-service Render demo, see [Render setup](docs/RENDER.md) for exact
+dashboard fields, secure environment configuration, verification and Free-plan
+persistence limitations. `start.sh` remains the local Mac launcher.
 
 Use the workspace `.venv` for Python commands. Direct dependencies are described
 in `requirements.txt`; installed versions are pinned in `requirements-lock.txt`.
