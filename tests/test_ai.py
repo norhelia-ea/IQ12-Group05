@@ -40,7 +40,8 @@ def test_cached_generation_needs_no_live_client(tmp_path,monkeypatch):
     service=AIService(Store(tmp_path/'cache.sqlite3'))
     service.retriever.loaded=True
     service.retriever.fingerprint='fixture-corpus'
-    key=hashlib.sha256(json.dumps({'facts':facts_for(item),'feedback':'','corpus':'fixture-corpus','prompt_version':'2','model':'gpt-5-mini'},sort_keys=True).encode()).hexdigest()
+    from iq12.contracts import V2_POLICY_VERSION
+    key=hashlib.sha256(json.dumps({'facts':facts_for(item),'feedback':'','corpus':'fixture-corpus','prompt_version':module.DETAILS_PROMPT_VERSION,'model':'gpt-5-mini','qualification_policy':V2_POLICY_VERSION},sort_keys=True).encode()).hexdigest()
     payload={'what_it_means':'Offline test cache fixture','questions':['A?','B?','C?']}
     service.store.save_generation(key,'a',2026,'x',payload)
     def forbidden():raise AssertionError('Cached generation must not construct a network client')
@@ -61,6 +62,25 @@ def test_chat_passage_ids_become_readable_citations_without_losing_text():
     assert shown['citations'] == sources
     missing = chat_presentation('Sources: 000000000000-p99-c0', sources)
     assert missing == {'answer':'Sources: Reference unavailable', 'citations':[]}
+
+
+def test_v1_cache_is_preserved_but_not_presented_as_v2_output(tmp_path, monkeypatch):
+    import hashlib,json
+    from iq12.storage import Store
+    from iq12.ai.service import AIService
+    import iq12.ai.service as module
+    item={'id':'x','type':'Score Difference','team_id':'a','year':2026,'questions':['Q00'],'edges':[],
+          'scores':{'Q00':{'team_mean':3,'benchmark_mean':4,'gap':-1,'team_n':50,'benchmark_n':20000}}}
+    service=AIService(Store(tmp_path/'legacy-cache.sqlite3'))
+    service.retriever.loaded=True
+    service.retriever.fingerprint='fixture-corpus'
+    old_key=hashlib.sha256(json.dumps({'facts':facts_for(item),'feedback':'','corpus':'fixture-corpus','prompt_version':'2','model':'gpt-5-mini'},sort_keys=True).encode()).hexdigest()
+    old_output={'what_it_means':'Original v1 explanation','questions':['A?','B?','C?']}
+    service.store.save_generation(old_key,'a',2026,'x',old_output)
+    def forbidden(): raise AssertionError('Cache invalidation must never call the provider')
+    monkeypatch.setattr(module, 'azure_client', forbidden)
+    assert service.cached_details(item,'') is None
+    assert service.store.cached(old_key)==old_output
 
 def test_legacy_chat_history_is_preserved_and_presented_without_network(tmp_path, monkeypatch):
     import sqlite3

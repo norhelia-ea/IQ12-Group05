@@ -1,4 +1,10 @@
-# Render Free Web Service
+# Existing Render Web Service
+
+Deployment target: existing **IQ12-Group05**, service
+`srv-dbe9a33ncjis73dft9pg`, branch `main`,
+<https://iq12-group05.onrender.com>. Do not create another service.
+The October 28 update is held pending a persistence decision and secure
+access to the existing service. See [deployment update report](DEPLOYMENT_UPDATE_REPORT.md).
 
 This configuration hosts the compiled React frontend and FastAPI API in one
 Python service. Vite runs only during the build. FastAPI serves `frontend/dist`
@@ -16,12 +22,12 @@ Auto-Deploy off until deployment is explicitly authorized.
 | Service type | Web Service |
 | Repository | `norhelia-ea/IQ12-Group05` (connect through the Git provider for private access) |
 | Branch | `main` |
-| Name | `iq12-group05` (or another available name) |
+| Name | Existing `IQ12-Group05` |
 | Language / Runtime | Python 3 |
 | Root Directory | Leave blank: repository root, not `backend` or `frontend` |
 | Build Command | `bash scripts/render-build.sh` |
 | Start Command | `bash scripts/render-start.sh` |
-| Instance type | Free |
+| Instance type | Verify existing plan; Free cannot preserve SQLite. Await storage approval before changing or deploying. |
 | Health Check Path | `/api/health` |
 | Auto-Deploy | Off until an intentional deployment is authorized |
 
@@ -94,7 +100,10 @@ is a demonstration mechanism, not authenticated production identity. A private
 GitHub repository does not make the Render web URL private. Real deployment
 access control would be a separate application change.
 
-## Verification performed
+## Original deployment-preparation verification (historical)
+
+The following results describe the earlier deployment preparation. Current
+release checks are recorded in [deployment update report](DEPLOYMENT_UPDATE_REPORT.md).
 
 - 55 Python tests passed, including hosted HTTPS session cookies, exact allowed
   origins, unrelated-origin rejection, no-secret configuration errors, offline

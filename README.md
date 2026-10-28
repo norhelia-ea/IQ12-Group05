@@ -2,6 +2,46 @@
 
 A local manager-workflow prototype built from the supplied Goal Prompt and complementary documents. React, TypeScript and Vite render the interface; FastAPI and Python perform all deterministic processing. The GWU Azure OpenAI sandbox supports only grounded AI explanations, questions and chat.
 
+V2 Phase 2 statistical qualification is active: fixed alpha .05 for Welch/Fisher,
+and strict positive r > .75 plus a passing Welch test for every included Connected
+item. See [Phase 2 coverage and verification](docs/V2_PHASE2_STATISTICS.md).
+[Phase 3 display and progress rules](docs/V2_PHASE3_PROGRESS.md) are also active:
+displayed relationships have independent completion; covered Score Differences
+remain visible without a separate completion control. Legacy feedback/status history
+is retained read-only, not reassigned to new progress. Restart the backend with
+`./start.sh` to load the upgrade; its first database access creates and verifies a
+private local backup before adding state tables. Existing v2 completion is
+preserved; pre-v2 completion remains in the labeled legacy panel without an
+automatic reassignment.
+
+[Phase 4 Saved Notes and AI history](docs/V2_PHASE4_NOTES_AI.md) is active.
+Opening a detection reuses valid cached AI or generates once on a cache miss.
+Save Notes appends a timestamped record and automatically updates details and
+three questions. Failed AI leaves notes and previous output intact; Retry does
+not resave the note. A note's restore icon reads its exact saved AI snapshot
+without a provider request.
+
+[Phase 5 manager presentation](docs/V2_PHASE5_PRESENTATION.md) adds the Home
+team-score heatmap, one-decimal general displays, detailed technical evidence,
+score rings, hierarchy-colored networks, the v2 globe logo, and visible IQ12
+Notes loading/error/retry states. Full numerical precision and existing saved
+state are preserved. [The v2 completion follow-up](docs/V2_COMPLETION_REPORT.md)
+implements the remaining local functionality: selectable Lookback, historical
+percentiles/category references, calculation help, grouped expandable IQ12 Notes,
+Home filtering/assistant explanation, descriptive relationship history, internal
+sensitivity diagnostics and actual coverage reporting. The explicitly approved
+hierarchy-metadata correction preserves all observations and statistical results.
+
+The [current requirement matrix](docs/V2_REQUIREMENTS_VERIFICATION.md) records
+**125 fully implemented, 1 awaiting the team’s manager acceptance, and 1 pending
+hosted verification**. Current checks: **140 Python tests; 28 offline browser tests
+passed with 1 intentional skip; 1 additional real-browser AI workflow passed**.
+The [live AI report](docs/V2_LIVE_AI_VALIDATION.md) records actual GWU tests, fixes,
+usage and source/content review. Datasets, statistical results and the normal history
+database are unchanged. Team approval and hosted persistence/deployment verification
+remain separate; earlier phase reports are historical.
+
+
 ## Install from a fresh clone
 
 Validated locally on macOS with **Python 3.11.16**, **Node.js 26.9.0**, and
@@ -79,7 +119,25 @@ From this workspace, run:
 
 Then open **http://127.0.0.1:8000**. Home, Score Analysis and Engagement Progress are available. The application initially opens in the cross-team manager view. Use **Team access** to grant a team manager access, then switch the manager view. Profile switching is a local demonstration mechanism, not a production login system.
 
-In Engagement Progress, select a question to see its score comparison first. **Next pattern** opens its relationship findings. Previously saved details and questions load automatically through a cache-only read that cannot call Azure. **Generate details & questions** makes an explicit AI request, or returns a valid cached result; **Refresh questions** intentionally requests fresh output. Feedback, addressed status, history and AI generations persist locally in `runtime/iq12.sqlite3`. “Addressed” records managerial review; it does not assert improved survey outcomes.
+In Engagement Progress, select a question to see its score comparison first.
+**Next pattern** opens relationship findings. Opening an uncached detection
+automatically generates real GWU details and three questions; valid caches are
+reused. Refresh deliberately requests new output. Saving a note durably appends
+it and regenerates using all current notes; exact historical snapshot restoration
+requires no provider request. Addressed status remains independent of notes/chat.
+History stays in `runtime/iq12.sqlite3`. Restart the backend after code updates.
+
+Score Analysis initially selects All teams for the coordinator; explicit team
+links retain their scope. Lookback chooses an earlier comparison wave. Hover,
+focus or click calculation-help icons, expand Notes inside each hierarchy group,
+and inspect relationship history from a selected relationship. Coordinator
+**Coverage report** displays actual counts without a minimum target; internal
+sensitivity diagnostics do not change active qualification.
+
+For **cost-free offline browser review/testing**, use the disposable test harness
+below instead of the normal server. It explicitly disables live AI rather than
+inventing answers. The normal application retains its real GWU integration.
+
 
 On the original development Mac, the existing credential is already registered in
 Keychain. macOS may ask you to permit the workspace Python executable to access
@@ -110,8 +168,11 @@ npm --prefix frontend run build
 # Deterministic tests; these do not call Azure
 .venv/bin/python -m pytest
 
-# Browser tests, with the backend running; uses installed Google Chrome
-npm --prefix frontend run test:e2e
+# In a separate terminal: disposable test backend, no real database/credential/API use
+PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -B scripts/serve_test_app.py
+
+# In another terminal: browser tests against that backend, installed Google Chrome
+IQ12_E2E_BASE_URL=http://127.0.0.1:8076 npm --prefix frontend run test:e2e
 ```
 
 Restart the backend after changes to Python code. API documentation is at `/api/docs`.

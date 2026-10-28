@@ -34,7 +34,12 @@ def test_end_to_end_results_evidence_and_persisted_progress(client):
     assert 'p_value' not in item
     assert item['questions']
     q={**params,'finding_id':item['id']}
-    assert client.get('/api/evidence',params=q).status_code==200
+    evidence=client.get('/api/evidence',params=q)
+    assert evidence.status_code==200
+    assert evidence.json()['qualification_policy']['alpha']==.05
+    assert evidence.json()['qualification_policy']['connected_r_min_exclusive']==.75
+    assert evidence.json()['coverage_shortfall'] is None
+    assert len(evidence.json()['ladder'])==1
     updated=client.post('/api/status',params=q,json={'addressed':True,'feedback':'Discussed resource access without assuming a cause.'}).json()
     assert updated['states'][item['issue_id']]['addressed']==1
     assert updated['progress']['done']==1
@@ -73,7 +78,7 @@ def test_cache_only_read_never_generates_content(client,monkeypatch):
     monkeypatch.setattr(service,'azure_client',forbidden)
     response=client.get('/api/ai/details/cached',params={'team_id':'WH-O01-T01','year':2026,'finding_id':result['inventory'][0]['id']})
     assert response.status_code==200
-    assert response.json()=={'available':False,'details':None}
+    assert response.json()=={'available':False,'details':None,'previous_details':None}
 
 def test_ai_unavailable_is_explicit_not_mocked(client,monkeypatch):
     login(client)

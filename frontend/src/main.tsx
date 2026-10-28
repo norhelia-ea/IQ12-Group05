@@ -12,6 +12,7 @@ import {
   CircleHelp,
   ClipboardCheck,
   Home,
+  History,
   LoaderCircle,
   MessageCircle,
   RefreshCw,
@@ -32,6 +33,7 @@ import type {
   Message,
   ScoreSummary,
   Team,
+  SavedNote,
 } from "./types";
 import {
   format,
@@ -46,6 +48,17 @@ import {
   typeDescriptions,
 } from "./components";
 import "./style.css";
+import { TeamScoreHeatmap } from "./TeamScoreHeatmap";
+import {
+  technicalFormat,
+  scoreColor,
+  scoreTone,
+  hierarchyLabel,
+  teamColor,
+} from "./presentation";
+import { useDetectionAI } from "./useDetectionAI";
+
+import {CalculationHelp, ScoreNotesCard, RelationshipHistory} from "./CompletionPanels";
 
 type Page = "Home" | "Score Analysis" | "Engagement Progress";
 function App() {
@@ -59,21 +72,29 @@ function App() {
     [analysis, setAnalysis] = useState<Analysis | null>(null),
     [loading, setLoading] = useState(true),
     [error, setError] = useState("");
-  const [generations, setGenerations] = useState<Record<string, Details>>({}),
-    [busy, setBusy] = useState(false),
-    [feedback, setFeedback] = useState(""),
-    [saved, setSaved] = useState(false);
+  const [busy, setBusy] = useState(false),
+    [saving, setSaving] = useState(false);
+  const [lookback,setLookback]=useState<number|null>(null);
+  const scoreVisited=useRef(false);
+  const [coverage,setCoverage]=useState<any>(null);
+  const [notePreview, setNotePreview] = useState<SavedNote | null>(null);
   const [messages, setMessages] = useState<Message[]>([]),
     [message, setMessage] = useState("");
   const [evidence, setEvidence] = useState<any>(null),
     [questionModal, setQuestionModal] = useState(""),
     [access, setAccess] = useState<Team[] | null>(null);
+  const [resumeTarget, setResumeTarget] = useState<{
+    team: string; year: number; question: string; findingId: string;
+  } | null>(null);
   const [overview, setOverview] = useState<
       { team: Team; analysis: Analysis }[]
     >([]),
     [activity, setActivity] = useState<any[]>([]),
-    [viewMode, setViewMode] = useState<"scores" | "relationships">("scores");
+    [viewMode, setViewMode] = useState<"scores" | "heatmap">("scores");
   const [scoreNotes, setScoreNotes] = useState<Record<string, Details>>({});
+  const [scoreNoteStatus, setScoreNoteStatus] = useState<
+    Record<string, { loading: boolean; error: string }>
+  >({});
   async function loadProfile(profile?: string) {
     try {
       setError("");
@@ -85,8 +106,9 @@ function App() {
         await api("/session", { profile: "coordinator" });
         data = await api("/bootstrap");
       }
+      scoreVisited.current=page==="Score Analysis";
       setBoot(data);
-      setTeam(data.teams[0].team_id);
+      setTeam(page==="Score Analysis" && data.profile==="coordinator" ? "all" : data.teams[0].team_id);
     } catch (e) {
       setError((e as Error).message);
       setLoading(false);
@@ -101,7 +123,6 @@ function App() {
     setLoading(true);
     setError("");
     setPattern(-1);
-    setSaved(false);
     Promise.all([
       api<ScoreSummary>("/scores?" + params(team, year)),
       team === "all"
@@ -128,8 +149,10 @@ function App() {
   useEffect(() => {
     if (!boot || page !== "Home") return;
     let live = true;
+    setOverview([]);
+    setActivity([]);
     Promise.all(
-      boot.teams.map(async (t) => ({
+      boot.teams.filter(t=>team==="all" || t.team_id===team).map(async (t) => ({
         team: t,
         analysis: await api<Analysis>("/analysis?" + params(t.team_id, year)),
       })),
@@ -137,32 +160,51 @@ function App() {
       .then((x) => {
         if (live) setOverview(x);
       })
-      .catch((e) => setError(e.message));
-    api<any[]>("/activity").then((x) => {
+      .catch((e) => { if (live) setError(e.message); });
+    api<any[]>("/activity?" + params(team, year)).then((x) => {
       if (live) setActivity(x);
-    });
+    }).catch((e) => { if (live) setError(e.message); });
     return () => {
       live = false;
     };
-  }, [boot, page, year]);
+  }, [boot, page, team, year]);
   const meta = boot?.questions.find((q) => q.id === question);
   const relevant =
     analysis?.team_id === team && analysis.year === year
-      ? analysis.inventory.filter((i) => i.questions.includes(question))
+      ? analysis.inventory.filter(
+          (i) => i.displayed && i.questions.includes(question),
+        )
       : [];
   const relationshipPatterns = relevant.filter(
-    (i) =>
-      i.type !== "Score Difference" &&
-      (i.type !== "Unique Relationship" || i.primary_representation),
+    (i) => i.type !== "Score Difference",
   );
   const scoreFinding = relevant.find((i) => i.type === "Score Difference");
   const active: Finding | undefined =
     pattern < 0 ? scoreFinding : relationshipPatterns[pattern];
+  useEffect(() => {
+    if (!resumeTarget || loading || !analysis || analysis.team_id !== resumeTarget.team ||
+        analysis.year !== resumeTarget.year || team !== resumeTarget.team ||
+        year !== resumeTarget.year || question !== resumeTarget.question) return;
+    const finding = analysis.inventory.find((i) => i.id === resumeTarget.findingId && i.displayed);
+    if (finding) {
+      const patterns = analysis.inventory.filter((i) => i.displayed &&
+        i.type !== "Score Difference" && i.questions.includes(question));
+      setPattern(finding.type === "Score Difference" ? -1 : patterns.findIndex((i) => i.id === finding.id));
+    } else {
+      setError("This historical finding is preserved but is not displayed under the current rules. Its completion has not been reassigned.");
+    }
+    setResumeTarget(null);
+  }, [resumeTarget, analysis, loading, team, year, question]);
   const chatScope = useRef("");
   chatScope.current = `${team}:${year}:${question}:${active?.id ?? ""}`;
-  const generated = active ? generations[active.id] : undefined;
-  const state = active ? analysis?.states[active.issue_id] : undefined;
-  const addressed = Boolean(state?.addressed);
+  const notesAI = useDetectionAI(
+    team,
+    year,
+    page === "Engagement Progress" ? active?.id : undefined,
+  );
+  const generated = notesAI.displayed;
+  const state = active ? analysis?.states[active.id] : undefined;
+  const addressed = Boolean(active?.counts_toward_progress && state?.addressed);
   const qp = analysis?.progress.questions[question];
   const pct = analysis
     ? percentage(analysis.progress.done, analysis.progress.total)
@@ -171,32 +213,6 @@ function App() {
     team === "all"
       ? "All teams"
       : (boot?.teams.find((t) => t.team_id === team)?.team_name ?? "");
-  useEffect(() => {
-    setFeedback(state?.feedback ?? "");
-    setSaved(false);
-  }, [active?.id, state?.feedback]);
-  useEffect(() => {
-    if (!active) return;
-    let live = true;
-    const id = active.id;
-    api<{ available: boolean; details: Details | null }>(
-      "/ai/details/cached?" + params(team, year, id),
-    )
-      .then((result) => {
-        if (live && result.available && result.details) {
-          setGenerations((previous) => ({
-            ...previous,
-            [id]: result.details!,
-          }));
-        }
-      })
-      .catch((e) => {
-        if (live) setError(e.message);
-      });
-    return () => {
-      live = false;
-    };
-  }, [active?.id, state?.feedback, team, year]);
   useEffect(() => {
     setMessages([]);
     setMessage("");
@@ -213,41 +229,27 @@ function App() {
       live = false;
     };
   }, [active?.id, team, year]);
+  useEffect(() => {
+    setNotePreview(null);
+  }, [active?.id]);
   async function generate(refresh = false) {
-    if (!active || busy) return;
-    const id = active.id;
-    setBusy(true);
-    setError("");
-    try {
-      const result = await api<Details>(
-        "/ai/details?" + params(team, year, id),
-        { refresh },
-      );
-      setGenerations((p) => ({ ...p, [id]: result }));
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
+    if (!busy) await notesAI.generate(refresh);
   }
-  async function saveStatus(done = addressed) {
-    if (!active) return;
+  async function saveStatus(done: boolean) {
+    if (!active || saving || !active.counts_toward_progress) return;
+    const requestScope = chatScope.current;
+    setSaving(true);
+    setError("");
     try {
       const result = await api<Analysis>(
         "/status?" + params(team, year, active.id),
-        { addressed: done, feedback },
+        { addressed: done },
       );
-      setAnalysis(result);
-      setSaved(true);
-      if (feedback !== (state?.feedback ?? "")) {
-        setGenerations((p) => {
-          const copy = { ...p };
-          delete copy[active.id];
-          return copy;
-        });
-      }
+      if (chatScope.current.startsWith(`${team}:${year}:`)) setAnalysis(result);
     } catch (e) {
-      setError((e as Error).message);
+      if (chatScope.current === requestScope) setError((e as Error).message);
+    } finally {
+      setSaving(false);
     }
   }
   async function send() {
@@ -259,7 +261,7 @@ function App() {
     try {
       const result = await api<{ answer: string; citations: Citation[] }>(
         "/ai/chat?" + params(team, year, active.id),
-        { message: text, question },
+        { message: text, question, ...(generated?.snapshot_id ? { snapshot_id: generated.snapshot_id } : {}) },
       );
       if (chatScope.current !== requestScope) return;
       setMessages((p) => [
@@ -281,7 +283,8 @@ function App() {
   async function openEvidence() {
     if (!active) return;
     try {
-      setEvidence(await api("/evidence?" + params(team, year, active.id)));
+      const [details,diagnostics]=await Promise.all([api<any>("/evidence?"+params(team,year,active.id)),api<any>("/diagnostics?"+params(team,year))]);
+      setEvidence({...details,diagnostics});
     } catch (e) {
       setError((e as Error).message);
     }
@@ -294,32 +297,58 @@ function App() {
     }
   }
   function goProgress(id: string) {
+    setResumeTarget(null);
     setTeam(id);
     setPage("Engagement Progress");
     setQuestion("Q00");
     setPattern(-1);
   }
-  async function notes(group: string, qs: string[], scope = team) {
+  function resumeFinding(id: string, selectedYear: number, findingId: string, selectedQuestion: string) {
+    goProgress(id);
+    setYear(selectedYear);
+    setQuestion(selectedQuestion);
+    setResumeTarget({ team: id, year: selectedYear, question: selectedQuestion, findingId });
+  }
+  async function notes(
+    group: string,
+    qs: string[],
+    scope = team,
+    refresh = false,
+  ) {
     if (busy) return;
+    const key = `${scope}:${year}:${group}`;
     setBusy(true);
+    setScoreNoteStatus((p) => ({ ...p, [key]: { loading: true, error: "" } }));
     try {
       const r = await api<Details>(
         "/ai/score-notes?" + params(scope, year) + "&questions=" + qs.join(","),
-        {},
+        { refresh },
       );
-      setScoreNotes((p) => ({ ...p, [`${scope}:${year}:${group}`]: r }));
+      setScoreNotes((p) => ({ ...p, [key]: r }));
     } catch (e) {
-      setError((e as Error).message);
+      setScoreNoteStatus((p) => ({
+        ...p,
+        [key]: { loading: false, error: (e as Error).message },
+      }));
     } finally {
       setBusy(false);
+      setScoreNoteStatus((p) => ({
+        ...p,
+        [key]: { ...(p[key] ?? { error: "" }), loading: false },
+      }));
     }
   }
-  const previous = scores?.history.find((h) => h.year === year - 1)?.overall;
+  const comparisonYear = lookback !== null && lookback < year ? lookback : year > 2022 ? year - 1 : null;
+  const previousWave = scores?.history.find(h=>h.year===comparisonYear);
+  const previous = previousWave?.overall;
   const performanceTeam =
     scores?.team_scores.find((t) => t.team_id === team) ??
     scores?.team_scores[0];
   const performanceNote = performanceTeam
     ? scoreNotes[`${performanceTeam.team_id}:${year}:Team Performance`]
+    : undefined;
+  const performanceNoteStatus = performanceTeam
+    ? scoreNoteStatus[`${performanceTeam.team_id}:${year}:Team Performance`]
     : undefined;
   const questionOrder = [
     ...Array.from(
@@ -334,16 +363,14 @@ function App() {
         const next = a.inventory.find(
           (i) =>
             i.questions.includes(q) &&
-            i.type !== "Score Difference" &&
-            i.primary_representation &&
-            !a.states[i.issue_id]?.addressed,
+            i.counts_toward_progress &&
+            !a.states[i.id]?.addressed,
         );
         return next ? [{ team: t, finding: next, question: q }] : [];
       }),
     )
     .filter(
-      (x, i, all) =>
-        all.findIndex((v) => v.finding.issue_id === x.finding.issue_id) === i,
+      (x, i, all) => all.findIndex((v) => v.finding.id === x.finding.id) === i,
     )
     .slice(0, 3);
   return (
@@ -367,6 +394,10 @@ function App() {
                   className={page === p ? "nav-item active" : "nav-item"}
                   onClick={() => {
                     setPage(p);
+                    if(p==="Score Analysis" && !scoreVisited.current) {
+                      scoreVisited.current=true;
+                      if(boot?.profile==="coordinator")setTeam("all");
+                    }
                     if (p === "Engagement Progress" && team === "all")
                       setTeam(boot?.teams[0].team_id ?? "WH-O01-T01");
                   }}
@@ -395,6 +426,7 @@ function App() {
               Team access
             </button>
           )}
+          {boot?.profile==='coordinator' && <button className="nav-item" onClick={()=>api('/coverage').then(setCoverage).catch(e=>setError(e.message))}>Coverage report</button>}
           <div className="profile">
             <div className="avatar">
               {boot?.profile === "coordinator" ? "CM" : "TM"}
@@ -455,6 +487,7 @@ function App() {
               </p>
             </div>
             <div className="filters">
+              {page==="Score Analysis" && <label>Lookback<div className="select-wrap"><select aria-label="Lookback" value={comparisonYear??"none"} disabled={year===2022} onChange={e=>setLookback(Number(e.target.value))}>{year===2022?<option value="none">No earlier wave</option>:boot?.years.filter(y=>y<year).map(y=><option key={y} value={y}>{y}</option>)}</select></div></label>}
               <label>
                 Team
                 <div className="select-wrap">
@@ -541,7 +574,7 @@ function App() {
                     </div>
                     <button
                       className="text-button"
-                      onClick={() => setPage("Score Analysis")}
+                      onClick={() => { scoreVisited.current=true; setPage("Score Analysis"); }}
                     >
                       View team results <ArrowUpRight size={15} />
                     </button>
@@ -562,11 +595,18 @@ function App() {
                           const p = analysis.progress.questions[q.id];
                           return (
                             <button
-                              title={q.text}
+                              title={`${q.text} · Score ${format(scores.questions[q.id].mean)} out of 5. Ring: ${scoreTone(scores.questions[q.id].mean)} absolute score; not benchmark comparison.`}
                               key={q.id}
                               aria-label={`${q.id}: ${q.short}`}
                               aria-pressed={question === q.id}
-                              className={`question-chip hierarchy-${q.hierarchy.replaceAll(" ", "-")} ${question === q.id ? "selected" : ""}`}
+                              style={
+                                {
+                                  "--score-ring": scoreColor(
+                                    scores.questions[q.id].mean,
+                                  ),
+                                } as React.CSSProperties
+                              }
+                              className={`question-chip hierarchy-${hierarchyLabel(q.hierarchy).replaceAll(" ", "-")} ${question === q.id ? "selected" : ""}`}
                               onClick={() => {
                                 setQuestion(q.id);
                                 setPattern(-1);
@@ -589,6 +629,10 @@ function App() {
                           );
                         })}
                       </div>
+                      <p className="score-ring-legend">
+                        Outer ring: red = lower score, amber = moderate, green =
+                        higher. Node colors show hierarchy.
+                      </p>
                       <div className="hierarchy-legend">
                         <span>
                           <i className="h-basic" />
@@ -630,7 +674,15 @@ function App() {
                       </small>
                     </section>
                   </div>
-                  <section className="explore panel">
+                  <section
+                    className={`explore panel${addressed ? " detection-addressed" : ""}`}
+                  >
+                    {addressed && (
+                      <p className="addressed-label" role="status">
+                        <Check size={14} /> Done · shared across{" "}
+                        {active?.questions.join(", ")}
+                      </p>
+                    )}
                     <div className="explore-heading">
                       <div>
                         <div className="section-overline">
@@ -655,9 +707,7 @@ function App() {
                           <span className="question-tag">{question}</span>
                           <div>
                             <small>
-                              {meta?.hierarchy === "Individual"
-                                ? "Individual Contribution"
-                                : meta?.hierarchy}
+                              {hierarchyLabel(meta?.hierarchy ?? "")}
                             </small>
                             <h3>{meta?.text}</h3>
                           </div>
@@ -693,7 +743,7 @@ function App() {
                               HEALTHCARE PERCENTILE
                             </span>
                             <div className="percentile-ring">
-                              {format(scores.questions[question].percentile, 0)}
+                              {format(scores.questions[question].percentile)}
                               <sup>th</sup>
                             </div>
                             <small>20 role-matched teams</small>
@@ -737,6 +787,7 @@ function App() {
                           <p>{typeDescriptions[active.type]}</p>
                         </div>
                         <Network finding={active} questions={boot.questions} />
+                        <RelationshipHistory team={team} year={year} finding={active}/>
                         <div className="network-footnote">
                           Relationships describe associations, not causal
                           directions.
@@ -784,7 +835,9 @@ function App() {
                   </section>
                   {active ? (
                     <>
-                      <section className="panel details-panel">
+                      <section
+                        className={`panel details-panel${addressed ? " detection-addressed" : ""}`}
+                      >
                         <div className="section-header">
                           <h3>
                             <span className="step-number">3</span> Detection
@@ -794,6 +847,55 @@ function App() {
                             {teamName} · {year} · {active.questions.join(" / ")}
                           </span>
                         </div>
+                        {notesAI.historical && (
+                          <div className="snapshot-banner" role="status">
+                            Historical AI view ·{" "}
+                            {new Date(
+                              notesAI.historical.created_at,
+                            ).toLocaleString()}{" "}
+                            · {notesAI.historical.note_ids.length} saved notes
+                            used. Later notes and completion have not changed.
+                            Chat uses current context.
+                            <button
+                              className="text-button"
+                              onClick={notesAI.current}
+                            >
+                              Return to current AI
+                            </button>
+                          </div>
+                        )}
+                        {(notesAI.loading || notesAI.generating) && (
+                          <p role="status" className="ai-status">
+                            <LoaderCircle className="spin" size={16} />
+                            {notesAI.generating
+                              ? "Generating detection details and three questions…"
+                              : "Loading saved notes and AI…"}
+                          </p>
+                        )}
+                        {notesAI.error && (
+                          <div className="ai-error" role="alert">
+                            <p>
+                              {notesAI.saved ? "Note saved. " : ""}
+                              {notesAI.error} Previous content and saved notes
+                              are preserved.
+                            </p>
+                            <button
+                              className="secondary-button"
+                              disabled={notesAI.blocked || busy}
+                              onClick={() => generate(true)}
+                            >
+                              Retry AI generation
+                            </button>
+                          </div>
+                        )}
+                        {notesAI.pending &&
+                          !notesAI.historical &&
+                          !notesAI.generating && (
+                            <p className="muted">
+                              The current note context is not yet reflected in
+                              this output. Refresh or retry AI generation.
+                            </p>
+                          )}
                         {generated ? (
                           <>
                             <div className="details-columns">
@@ -830,7 +932,7 @@ function App() {
                             </div>
                             <button
                               className="secondary-button"
-                              disabled={busy}
+                              disabled={busy || notesAI.blocked}
                               onClick={() => generate()}
                             >
                               {busy ? (
@@ -842,6 +944,134 @@ function App() {
                             </button>
                           </div>
                         )}
+                        {active.covered_by_displayed_relationship_ids.length >
+                          0 && (
+                          <div
+                            className="related-progress"
+                            aria-label="Related progress items"
+                          >
+                            <p>
+                              This score remains visible. Review and complete
+                              each related relationship separately.
+                            </p>
+                            {relationshipPatterns
+                              .filter((r) =>
+                                active.covered_by_displayed_relationship_ids.includes(
+                                  r.id,
+                                ),
+                              )
+                              .map((r) => (
+                                <button
+                                  key={r.id}
+                                  className="text-button"
+                                  onClick={() =>
+                                    setPattern(
+                                      relationshipPatterns.findIndex(
+                                        (p) => p.id === r.id,
+                                      ),
+                                    )
+                                  }
+                                >
+                                  {r.type} · {r.questions.join(" – ")}
+                                  {analysis?.states[r.id]?.addressed
+                                    ? " · Done"
+                                    : ""}
+                                </button>
+                              ))}
+                          </div>
+                        )}
+                        {!!analysis?.legacy_records?.length && (
+                          <details className="legacy-feedback">
+                            <summary>
+                              Preserved legacy feedback and completion history (
+                              {analysis.legacy_records.length})
+                            </summary>
+                            <p>
+                              Historical shared records, shown read-only. They
+                              have not been assigned to individual v2 detections
+                              or included in current progress.
+                            </p>
+                            {analysis.legacy_records.map((record, i) => (
+                              <article key={i}>
+                                <strong>
+                                  {record.issue_id
+                                    .split(":")
+                                    .slice(2)
+                                    .join(" · ")}{" "}
+                                  · {record.addressed ? "Addressed" : "Open"} ·{" "}
+                                  {record.record_kind}
+                                </strong>
+                                <small>
+                                  {record.updated_at ?? record.created_at} ·{" "}
+                                  {record.updated_by ?? record.actor}
+                                </small>
+                                <p>{record.feedback || "No feedback saved."}</p>
+                              </article>
+                            ))}
+                          </details>
+                        )}
+                        {notesAI.preserved_feedback && (
+                          <details className="legacy-feedback">
+                            <summary>Preserved detection feedback</summary>
+                            <p>
+                              Read-only feedback saved before the Saved Notes
+                              upgrade; included as prior context without
+                              creating new notes.
+                            </p>
+                            <p>{notesAI.preserved_feedback.feedback}</p>
+                          </details>
+                        )}
+                        <details className="saved-notes" key={active.id}>
+                          <summary>
+                            {notesAI.notes.length
+                              ? `Saved Notes (${notesAI.notes.length})`
+                              : "No Saved Notes"}
+                          </summary>
+                          {[...notesAI.notes].reverse().map((note) => (
+                            <div className="saved-note-row" key={note.note_id}>
+                              <button
+                                className="text-button saved-note-preview"
+                                onClick={() => setNotePreview(note)}
+                              >
+                                <time dateTime={note.saved_at}>
+                                  {new Date(note.saved_at).toLocaleString()}
+                                </time>
+                                <span>
+                                  {note.text.length > 100
+                                    ? note.text.slice(0, 100) + "…"
+                                    : note.text}
+                                </span>
+                              </button>
+                              <button
+                                className="icon-button"
+                                aria-label="Restore AI snapshot"
+                                title={
+                                  note.snapshot_id
+                                    ? "Restore the first successful AI output using this note and its predecessors"
+                                    : "No successful AI snapshot was recorded for this note"
+                                }
+                                disabled={!note.snapshot_id || notesAI.blocked}
+                                onClick={() =>
+                                  note.snapshot_id &&
+                                  notesAI.restore(note.snapshot_id)
+                                }
+                              >
+                                <History size={18} />
+                              </button>
+                              {!note.snapshot_id && (
+                                <small>AI snapshot not available</small>
+                              )}
+                            </div>
+                          ))}
+                        </details>
+                        {notesAI.saved && (
+                          <p className="note-confirmation" role="status">
+                            Note saved.{" "}
+                            {notesAI.generating
+                              ? "Updating AI automatically…"
+                              : ""}
+                          </p>
+                        )}
                         <div className="feedback-row">
                           <label htmlFor="feedback">
                             Conversation notes{" "}
@@ -852,11 +1082,8 @@ function App() {
                           </label>
                           <textarea
                             id="feedback"
-                            value={feedback}
-                            onChange={(e) => {
-                              setFeedback(e.target.value);
-                              setSaved(false);
-                            }}
+                            value={notesAI.draft}
+                            onChange={(e) => notesAI.setDraft(e.target.value)}
                             placeholder="What did you learn from your team? Keep notes free of employee names and sensitive information."
                             maxLength={4000}
                           />
@@ -871,16 +1098,21 @@ function App() {
                                   <Check size={14} />
                                   Addressed
                                 </>
-                              ) : (
+                              ) : active.counts_toward_progress ? (
                                 "Addressed means reviewed by a manager, not a proven improvement."
+                              ) : (
+                                "Progress is tracked independently through the related relationships."
                               )}
                             </span>
                             <div>
                               <button
                                 className="text-button"
-                                onClick={() => saveStatus()}
+                                disabled={
+                                  notesAI.blocked || !notesAI.draft.trim()
+                                }
+                                onClick={() => notesAI.saveNote()}
                               >
-                                {saved ? (
+                                {notesAI.saved ? (
                                   <>
                                     <Check size={14} />
                                     Saved
@@ -889,19 +1121,22 @@ function App() {
                                   "Save notes"
                                 )}
                               </button>
-                              <button
-                                className={
-                                  addressed
-                                    ? "secondary-button"
-                                    : "primary-button"
-                                }
-                                onClick={() => saveStatus(!addressed)}
-                              >
-                                <Check size={15} />
-                                {addressed
-                                  ? "Reopen issue"
-                                  : "Mark as addressed"}
-                              </button>
+                              {active.counts_toward_progress && (
+                                <button
+                                  className={
+                                    addressed
+                                      ? "secondary-button"
+                                      : "primary-button"
+                                  }
+                                  onClick={() => saveStatus(!addressed)}
+                                  disabled={saving}
+                                >
+                                  <Check size={15} />
+                                  {addressed
+                                    ? "Reopen issue"
+                                    : "Mark as addressed"}
+                                </button>
+                              )}
                             </div>
                           </div>
                         </div>
@@ -915,7 +1150,7 @@ function App() {
                           {generated && (
                             <button
                               className="text-button"
-                              disabled={busy}
+                              disabled={busy || notesAI.blocked}
                               onClick={() => generate(true)}
                             >
                               <RefreshCw size={14} />
@@ -938,8 +1173,9 @@ function App() {
                           </div>
                         ) : (
                           <p className="quiet-placeholder">
-                            Your three suggested questions will appear after you
-                            generate this finding’s details.
+                            Your three suggested questions are generated
+                            automatically for this detection. If generation
+                            fails, use Retry AI generation.
                           </p>
                         )}
                       </section>
@@ -1046,7 +1282,7 @@ function App() {
                   <div className="score-cards">
                     <section className="panel">
                       <span className="section-overline">
-                        OVERALL ENGAGEMENT SCORE
+                        OVERALL ENGAGEMENT SCORE <CalculationHelp label="How overall engagement is calculated" text="Average each employee’s Q01–Q12 responses, then average across employees in the selected scope and year. Q00 satisfaction is excluded. Calculations use unrounded values."/>
                       </span>
                       <div className="score-card-content">
                         <Gauge value={scores.overall} size={145} />
@@ -1055,7 +1291,7 @@ function App() {
                           {previous !== undefined ? (
                             <span>
                               <Gap value={scores.overall - previous} /> since{" "}
-                              {year - 1}
+                              {comparisonYear}
                             </span>
                           ) : (
                             <small>No previous survey wave</small>
@@ -1069,10 +1305,10 @@ function App() {
                     </section>
                     <section className="panel">
                       <span className="section-overline">
-                        HEALTHCARE INDUSTRY PERCENTILE
+                        HEALTHCARE INDUSTRY PERCENTILE <CalculationHelp label="How healthcare percentile is calculated" text="100 × (reference units below the unrounded score + half of tied units) ÷ 20. All teams uses equally weighted benchmark organizations; an individual team uses one exact-role team per organization. Each comparison uses its own survey year."/>
                       </span>
                       <div className="hero-percentile">
-                        {format(scores.overall_percentile, 0)}
+                        {format(scores.overall_percentile)}
                         <sup>th</sup>
                         <ArrowUpRight size={24} />
                       </div>
@@ -1087,10 +1323,11 @@ function App() {
                         .
                       </p>
                       <small>{scores.percentile_definition}</small>
+                      <p className="percentile-change">{previousWave ? <>Previous ({comparisonYear}): {format(previousWave.overall_percentile)}th · Change: <Gap value={scores.overall_percentile-previousWave.overall_percentile}/></> : "No previous survey wave"}</p>
                     </section>
                     <section className="panel">
                       <span className="section-overline">
-                        EMPLOYEE ENGAGEMENT LEVEL
+                        EMPLOYEE ENGAGEMENT LEVEL <CalculationHelp label="How engagement categories are calculated" text="Each employee’s unrounded Q01–Q12 average: 4–5 Engaged; 3 to below 4 Not engaged; 1 to below 3 Actively disengaged. Percentages divide category counts by respondents. These are descriptive survey categories, not individual performance judgments."/>
                       </span>
                       <div className="engagement-levels">
                         {[
@@ -1109,12 +1346,11 @@ function App() {
                             <strong>
                               {format(
                                 (100 * scores.levels[key]) / scores.respondents,
-                                0,
                               )}
                               <small>%</small>
                             </strong>
                             <span>{label}</span>
-                            <small>{scores.levels[key]} employees</small>
+                            <small>{scores.levels[key]} employees</small><small>{previousWave ? `${comparisonYear}: ${previousWave.levels[key]} employees` : 'No earlier wave'}</small>
                           </div>
                         ))}
                       </div>
@@ -1151,39 +1387,44 @@ function App() {
                             <th>ITEM / STATEMENT</th>
                             <th>AVERAGE SCORE</th>
                             <th>CHANGE</th>
-                            <th>HEALTHCARE PERCENTILE</th>
+                            <th>HEALTHCARE PERCENTILE <CalculationHelp label="How question percentile is calculated" text="100 × (reference units below this unrounded question mean + half of tied units) ÷ 20. Equal organization weighting, or exact-role team weighting, one team per organization."/></th>
+                            <th>IQ¹² NOTES</th>
                             <th>DETAILS</th>
                           </tr>
                         </thead>
                         <tbody>
                           {boot.questions.map((q) => {
                             const score = scores.questions[q.id];
+                            const group=hierarchyLabel(q.hierarchy);
+                            const groupQuestions=boot.questions.filter(x=>hierarchyLabel(x.hierarchy)===group);
+                            const firstInGroup=groupQuestions[0].id===q.id;
                             const prior = scores.history.find(
-                              (h) => h.year === year - 1,
+                              (h) => h.year === comparisonYear,
                             )?.questions[q.id];
                             return (
                               <tr key={q.id}>
                                 <td>
                                   <span
-                                    className={`small-question hierarchy-${q.hierarchy.replaceAll(" ", "-")}`}
+                                    className={`small-question hierarchy-${hierarchyLabel(q.hierarchy).replaceAll(" ", "-")}`}
                                   >
                                     {q.id}
                                   </span>
                                   <div>
-                                    <small>
-                                      {q.hierarchy === "Individual"
-                                        ? "Individual Contribution"
-                                        : q.hierarchy}
-                                    </small>
+                                    <small>{hierarchyLabel(q.hierarchy)}</small>
                                     {q.text}
                                   </div>
                                 </td>
                                 <td>
-                                  <strong>{format(score.mean)}</strong>
+                                  <strong
+                                    style={{ color: scoreColor(score.mean) }}
+                                  >
+                                    {format(score.mean)}
+                                  </strong>
                                   <span className="mini-score-track">
                                     <i
                                       style={{
                                         width: `${(score.mean / 5) * 100}%`,
+                                        backgroundColor: scoreColor(score.mean),
                                       }}
                                     />
                                   </span>
@@ -1197,10 +1438,11 @@ function App() {
                                 </td>
                                 <td>
                                   <span className="percentile-chip">
-                                    {format(score.percentile, 0)}
+                                    {format(score.percentile)}
                                     <sup>th</sup>
                                   </span>
                                 </td>
+                                {firstInGroup && <td rowSpan={groupQuestions.length} className="group-notes-cell"><div className="notes-grid"><ScoreNotesCard key={`${team}:${year}:${group}`} group={group} note={scoreNotes[`${team}:${year}:${group}`]} status={scoreNoteStatus[`${team}:${year}:${group}`]} busy={busy} generate={refresh=>notes(group,groupQuestions.map(x=>x.id),team,refresh)}/></div></td>}
                                 <td>
                                   <button
                                     className="icon-button"
@@ -1217,71 +1459,14 @@ function App() {
                       </table>
                     </div>
                   </section>
-                  <section className="panel score-notes">
-                    <div className="section-header">
-                      <h3>
-                        <Sparkles size={17} /> IQ<sup>12</sup> notes
-                      </h3>
-                      <span className="muted">
-                        Research-grounded context, generated on request
-                      </span>
-                    </div>
-                    <div className="notes-grid">
-                      {[
-                        "Overall Satisfaction",
-                        "Basic Needs",
-                        "Individual",
-                        "Teamwork",
-                        "Growth",
-                      ].map((group) => {
-                        const note = scoreNotes[`${team}:${year}:${group}`];
-                        return (
-                          <div key={group}>
-                            <h4>
-                              {group === "Individual"
-                                ? "Individual Contribution"
-                                : group}
-                            </h4>
-                            {note ? (
-                              <>
-                                <p>{note.what_it_means}</p>
-                                <p className="muted">{note.why_it_matters}</p>
-                                <Sources citations={note.citations} />
-                              </>
-                            ) : (
-                              <>
-                                <p className="quiet-placeholder">
-                                  Explore what these scores may mean for your
-                                  team.
-                                </p>
-                                <button
-                                  className="text-button"
-                                  disabled={busy}
-                                  onClick={() =>
-                                    notes(
-                                      group,
-                                      boot.questions
-                                        .filter((q) => q.hierarchy === group)
-                                        .map((q) => q.id),
-                                    )
-                                  }
-                                >
-                                  <Sparkles size={13} />
-                                  Generate notes
-                                </button>
-                              </>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </section>
                   <section className="panel team-performance">
                     <div className="section-header">
                       <div>
                         <h2>Team performance</h2>
                         <p className="section-description">
-                          See variation across engagement questions.
+                          {scores.organization_means
+                            ? "Each dot shows a team’s average question score on the 1–5 scale. Colors identify teams; triangles show the organization-wide average."
+                            : "Each dot shows your authorized team’s average question score on the 1–5 scale."}
                         </p>
                       </div>
                       <button
@@ -1304,6 +1489,14 @@ function App() {
                           </div>
                           <h3>{performanceTeam.team_name}</h3>
                           <Gauge value={performanceTeam.overall} size={130} />
+                          {performanceNoteStatus?.loading && (
+                            <p role="status">Generating team notes…</p>
+                          )}
+                          {performanceNoteStatus?.error && (
+                            <p className="ai-error" role="alert">
+                              {performanceNoteStatus.error}
+                            </p>
+                          )}
                           {performanceNote ? (
                             <>
                               <p>{performanceNote.what_it_means}</p>
@@ -1415,8 +1608,7 @@ function App() {
                               className="activity-row"
                               key={n.finding.id}
                               onClick={() => {
-                                goProgress(n.team.team_id);
-                                setQuestion(n.question);
+                                resumeFinding(n.team.team_id, year, n.finding.id, n.question);
                               }}
                             >
                               <span className="small-question">
@@ -1440,12 +1632,8 @@ function App() {
                             className="activity-row"
                             key={i}
                             onClick={() => {
-                              goProgress(a.team_id);
-                              setYear(a.year);
-                              setQuestion(
-                                a.issue_id.split(":").at(-1)?.split("-")[0] ??
-                                  "Q00",
-                              );
+                              resumeFinding(a.team_id, a.year, a.issue_id,
+                                a.issue_id.split(":").at(-1)?.split("-")[0] ?? "Q00");
                             }}
                           >
                             <span className="activity-dot" />
@@ -1459,8 +1647,20 @@ function App() {
                                 · {a.year}
                               </strong>
                               <small>
-                                {a.addressed ? "Addressed" : "In progress"} ·{" "}
-                                {a.issue_id.split(":")[2]}
+                                {a.legacy
+                                  ? "Legacy history"
+                                  : a.kind === "chat"
+                                    ? "Chat with IQ12"
+                                  : a.kind === "refresh"
+                                    ? "AI suggestions refreshed"
+                                  : a.kind === "generation"
+                                    ? "Detection details generated"
+                                  : a.kind === "feedback" || a.kind === "note"
+                                    ? "Notes saved"
+                                    : a.addressed
+                                      ? "Addressed"
+                                      : "Reopened"}{" "}
+                                · {a.issue_id.split(":")[2]}
                               </small>
                             </div>
                             <ArrowUpRight size={16} />
@@ -1495,12 +1695,13 @@ function App() {
                         >
                           Open Engagement Progress <ArrowRight size={14} />
                         </button>
+                        <details><summary>About the Assistant</summary><p>IQ¹² uses GWU Azure OpenAI with selected team, year, finding, saved conversations and workplace reference passages. It helps explore results and questions; it does not calculate detections, prove causes, or mark issues addressed. Review source titles and pages. Home itself makes no AI request.</p></details>
                       </div>
                     </section>
                   </div>
                   <section className="panel">
                     <div className="section-header">
-                      <h2>Your results</h2>
+                      <div><h2>Your results</h2><p className="section-description">Results compare all authorized teams in this survey year. Progress, recent activity and next conversations follow the team filter.</p></div>
                       <div className="segmented">
                         <button
                           className={viewMode === "scores" ? "active" : ""}
@@ -1509,24 +1710,17 @@ function App() {
                           Team scores
                         </button>
                         <button
-                          className={
-                            viewMode === "relationships" ? "active" : ""
-                          }
-                          onClick={() => setViewMode("relationships")}
+                          className={viewMode === "heatmap" ? "active" : ""}
+                          onClick={() => setViewMode("heatmap")}
                         >
-                          Relationships
+                          Heatmap
                         </button>
                       </div>
                     </div>
                     {viewMode === "scores" ? (
                       <DotPlot data={scores} />
                     ) : (
-                      <Heatmap
-                        analysis={
-                          analysis ?? { correlations: scores.correlations }
-                        }
-                        questions={boot.questions.map((q) => q.id)}
-                      />
+                      <TeamScoreHeatmap data={scores} />
                     )}
                   </section>
                 </>
@@ -1541,6 +1735,21 @@ function App() {
           )}
         </main>
       </div>
+      {notePreview && (
+        <Modal title="Saved note" close={() => setNotePreview(null)}>
+          <p>
+            <time dateTime={notePreview.saved_at}>
+              {new Date(notePreview.saved_at).toLocaleString()}
+            </time>{" "}
+            ·{" "}
+            {notePreview.saved_by === "coordinator"
+              ? "Cross-team manager"
+              : (boot?.teams.find((t) => t.team_id === notePreview.saved_by)
+                  ?.team_name ?? "Team manager")}
+          </p>
+          <p className="saved-note-full">{notePreview.text}</p>
+        </Modal>
+      )}
       {evidence && (
         <Modal
           title="Internal statistical evidence"
@@ -1548,6 +1757,12 @@ function App() {
         >
           <div className="evidence-intro">
             <TypeBadge type={evidence.finding.type} />
+            <h3>
+              {boot?.teams.find((t) => t.team_id === evidence.finding.team_id)
+                ?.team_name ?? "Selected team"}{" "}
+              · {evidence.finding.year} ·{" "}
+              {evidence.finding.questions.join(" / ")}
+            </h3>
             <p>{evidence.benchmark_definition}</p>
             <small>
               Technical diagnostics · active evidence tier α ={" "}
@@ -1555,6 +1770,7 @@ function App() {
               establish causation.
             </small>
           </div>
+          <details><summary>Diagnostic sensitivity (does not change qualification)</summary><p>Active alpha remains 0.05. These Welch/Fisher candidate comparisons do not select a tier, relax Connected criteria, or affect display or progress.</p><div className="table-scroll"><table><thead><tr><th>Type / questions</th>{[.05,.10,.15,.20].map(a=><th key={a}>p ≤ {a.toFixed(2)}</th>)}</tr></thead><tbody>{evidence.diagnostics?.candidates.map((i:any)=><tr key={i.id}><td>{i.type} · {i.questions.join(' / ')}</td>{[.05,.10,.15,.20].map(a=><td key={a}>{i.qualifies_at[String(a)]?'Yes':'No'}</td>)}</tr>)}</tbody></table></div></details>
           {Object.entries(evidence.finding.scores).map(
             ([q, s]: [string, any]) => (
               <div className="evidence-card" key={q}>
@@ -1563,19 +1779,27 @@ function App() {
                   {[
                     [
                       "Team / benchmark means",
-                      `${format(s.team_mean)} / ${format(s.benchmark_mean)}`,
+                      `${technicalFormat(s.team_mean)} / ${technicalFormat(s.benchmark_mean)}`,
                     ],
-                    ["Score gap", format(s.gap)],
+                    ["Score gap", technicalFormat(s.gap)],
+                    [
+                      "Direction",
+                      s.gap > 0
+                        ? "Above benchmark"
+                        : s.gap < 0
+                          ? "Below benchmark"
+                          : "Equal to benchmark",
+                    ],
                     [
                       "Team / benchmark sample sizes",
                       `${s.team_n} / ${s.benchmark_n}`,
                     ],
                     [
                       "Sample variances",
-                      `${format(s.team_variance, 4)} / ${format(s.benchmark_variance, 4)}`,
+                      `${technicalFormat(s.team_variance)} / ${technicalFormat(s.benchmark_variance)}`,
                     ],
-                    ["Welch t statistic", format(s.t_statistic, 5)],
-                    ["Degrees of freedom", format(s.df, 3)],
+                    ["Welch t statistic", technicalFormat(s.t_statistic)],
+                    ["Degrees of freedom", technicalFormat(s.df)],
                     [
                       "Two-sided p-value",
                       s.p_value?.toExponential(5) ?? "Not evaluable",
@@ -1606,7 +1830,9 @@ function App() {
                       <dt>{k.replaceAll("_", " ")}</dt>
                       <dd>
                         {typeof v === "number"
-                          ? v.toPrecision(6)
+                          ? Number.isInteger(v) && k.endsWith("_n")
+                            ? String(v)
+                            : technicalFormat(v)
                           : String(v ?? "Not evaluable")}
                       </dd>
                     </div>
@@ -1615,14 +1841,16 @@ function App() {
               {evidence.finding.type.startsWith("Connected") && (
                 <small>
                   Qualification: every included question has the specified score
-                  direction, and every team correlation is strictly greater than
-                  0.70. No Fisher qualification.
+                  direction, every included item's two-sided Welch p-value is at
+                  most 0.05, and every team correlation is strictly greater than
+                  0.75. No Fisher qualification.
                 </small>
               )}
             </div>
           ))}
         </Modal>
       )}
+      {coverage && <Modal title="Statistical coverage" close={()=>setCoverage(null)}><p>Actual fixed-alpha 0.05 coverage, strict positive Connected r &gt; 0.75. No minimum target or dataset calibration. Zero findings do not imply a problem with a team.</p><p>{coverage.summary.raw_detection_records} findings; {coverage.summary.zero_detection_cells} question/team/year cells with zero detections.</p><div className="table-scroll"><table><thead><tr><th>Team / year</th><th>Total</th><th>Score Difference / Strength / Weakness / Unique</th><th>Question counts Q00–Q12</th><th>Zero-count questions</th></tr></thead><tbody>{coverage.runs.map((r:any)=><tr key={r.team_id+r.year}><td>{r.team} · {r.year}</td><td>{r.raw_detection_records}</td><td>{["Score Difference","Connected Strength","Connected Weakness","Unique Relationship"].map(t=>r.types[t]).join(" / ")}</td><td>{Object.entries(r.counts).map(([q,n])=>`${q}: ${n}`).join(" · ")}</td><td>{r.zero_detection_questions.join(', ')||'None'}</td></tr>)}</tbody></table></div></Modal>}
       {questionModal && scores && (
         <Modal
           title={`${questionModal} · ${boot?.questions.find((q) => q.id === questionModal)?.short}`}
@@ -1750,25 +1978,12 @@ function Modal({
   );
 }
 function DotPlot({ data }: { data: ScoreSummary }) {
-  const colors = [
-    "#778865",
-    "#b09b68",
-    "#8e9da3",
-    "#b88c80",
-    "#8b7e9f",
-    "#6b9692",
-    "#a2a66a",
-    "#8f9581",
-    "#b9a18d",
-    "#7f91aa",
-    "#a2ac91",
-  ];
   return (
     <div className="dotplot">
       <div className="dotplot-legend">
         {data.team_scores.map((t, i) => (
           <span key={t.team_id}>
-            <i style={{ background: colors[i % colors.length] }} />
+            <i style={{ background: teamColor(t.team_id) }} />
             {t.team_name}
           </span>
         ))}
@@ -1784,6 +1999,30 @@ function DotPlot({ data }: { data: ScoreSummary }) {
         role="img"
         aria-label="Question scores by team on a one-to-five scale"
       >
+        <rect
+          x="80"
+          y="10"
+          width="380"
+          height="325"
+          fill="#ad7567"
+          opacity=".06"
+        />
+        <rect
+          x="460"
+          y="10"
+          width="190"
+          height="325"
+          fill="#b89a5c"
+          opacity=".07"
+        />
+        <rect
+          x="650"
+          y="10"
+          width="190"
+          height="325"
+          fill="#657d59"
+          opacity=".08"
+        />
         {[1, 2, 3, 4, 5].map((n) => (
           <g key={n}>
             <line
@@ -1815,7 +2054,7 @@ function DotPlot({ data }: { data: ScoreSummary }) {
                 cx={80 + (t.means[q] - 1) * 190}
                 cy={23 + i * 25}
                 r="4"
-                fill={colors[j % colors.length]}
+                fill={teamColor(t.team_id)}
                 opacity=".85"
               >
                 <title>
@@ -1836,46 +2075,6 @@ function DotPlot({ data }: { data: ScoreSummary }) {
           </g>
         ))}
       </svg>
-    </div>
-  );
-}
-function Heatmap({
-  analysis,
-  questions,
-}: {
-  analysis: Pick<Analysis, "correlations">;
-  questions: string[];
-}) {
-  return (
-    <div className="heatmap-scroll">
-      <div
-        className="heatmap"
-        style={{ gridTemplateColumns: `35px repeat(13,minmax(25px,1fr))` }}
-      >
-        <span />
-        {questions.map((q) => (
-          <small key={q}>{q}</small>
-        ))}
-        {questions.map((q, i) => (
-          <React.Fragment key={q}>
-            <small>{q}</small>
-            {analysis.correlations[i].map((r, j) => (
-              <div
-                key={j}
-                title={`${q} / ${questions[j]}: ${r === null ? "Not evaluable" : format(r, 3)}`}
-                style={{
-                  background: `rgba(${(r ?? 0) < 0 ? "167,111,91" : "102,126,83"},${Math.abs(r ?? 0) * 0.75 + 0.08})`,
-                }}
-              >
-                {r === null ? "—" : format(r, 1)}
-              </div>
-            ))}
-          </React.Fragment>
-        ))}
-      </div>
-      <small className="muted">
-        Pearson correlations · association does not establish causation
-      </small>
     </div>
   );
 }

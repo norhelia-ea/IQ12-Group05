@@ -2,10 +2,10 @@ question_id,question_text,hierarchy_level
 Q00,How satisfied are you with your company as a place to work?,Overall Satisfaction
 Q01,I know what is expected of me at work.,Basic Needs
 Q02,I have the materials and equipment I need to do my work right.,Basic Needs
-Q03,"At work, I have the opportunity to do what I do best every day.",Individual
-Q04,"In the last seven days, I have received recognition or praise for doing good work.",Individual
-Q05,"My supervisor, or someone at work, seems to care about me as a person.",Individual
-Q06,There is someone at work who encourages my development.,Individual
+Q03,"At work, I have the opportunity to do what I do best every day.",Individual Contribution
+Q04,"In the last seven days, I have received recognition or praise for doing good work.",Individual Contribution
+Q05,"My supervisor, or someone at work, seems to care about me as a person.",Individual Contribution
+Q06,There is someone at work who encourages my development.,Individual Contribution
 Q07,"At work, my opinions seem to count.",Teamwork
 Q08,The mission or purpose of my company makes me feel my job is important.,Teamwork
 Q09,My associates or fellow employees are committed to doing quality work.,Teamwork

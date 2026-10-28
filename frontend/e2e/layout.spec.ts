@@ -1,4 +1,10 @@
+import { cachedDetectionFixture } from "./ai-fixture";
 import { test, expect } from "@playwright/test";
+
+test.beforeEach(async ({ page }, info) => {
+  if (!info.title.includes("persisted real AI output"))
+    await cachedDetectionFixture(page);
+});
 import { fileURLToPath } from "node:url";
 
 for (const viewport of [

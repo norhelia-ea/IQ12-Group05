@@ -45,3 +45,5 @@ def test_generation_notebook_is_standalone_and_exports_exactly_four_csvs(kind,tm
                 assert 'from iq12' not in source
                 exec(compile(source,'standalone_generation_notebook','exec'),namespace)
     assert {p.name for p in (tmp_path/'outputs').iterdir()}=={'organizations.csv','teams.csv','questions.csv','synthetic_engagement.csv'}
+    for path in (tmp_path/'outputs').glob('*.csv'):
+        assert path.read_bytes()==(ROOT/'data_generation'/kind/'outputs'/path.name).read_bytes()

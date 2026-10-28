@@ -1,0 +1,160 @@
+import { useEffect, useRef, useState } from "react";
+import { api, params } from "./api";
+import type { AISnapshot, Details, NotesResponse } from "./types";
+
+type View = NotesResponse & {
+  details?: Details;
+  historical?: AISnapshot;
+  loading: boolean;
+  generating: boolean;
+  saving: boolean;
+  draft: string;
+  saved: boolean;
+  error: string;
+  previousOnly: boolean;
+};
+const empty = (): View => ({
+  notes: [],
+  preserved_feedback: null,
+  loading: false,
+  generating: false,
+  saving: false,
+  draft: "",
+  saved: false,
+  error: "",
+  previousOnly: false,
+});
+
+/** All state is finding-scoped. A late response cannot populate another view. */
+export function useDetectionAI(team: string, year: number, findingId?: string) {
+  const [views, setViews] = useState<Record<string, View>>({});
+  const flights = useRef(new Map<string, Promise<void>>());
+  const generationFlights = useRef(new Set<string>());
+  const saveFlights = useRef(new Set<string>());
+  const pendingNotes = useRef(
+    new Map<string, { text: string; note_id: string }>(),
+  );
+  const key = findingId ?? "";
+  const view = views[key] ?? empty();
+  const update = (id: string, patch: Partial<View>) =>
+    setViews((p) => ({ ...p, [id]: { ...(p[id] ?? empty()), ...patch } }));
+  const query = params(team, year, findingId);
+
+  async function generateFor(id: string, scope: string, refresh: boolean) {
+    if (generationFlights.current.has(id)) return;
+    generationFlights.current.add(id);
+    update(id, { generating: true, error: "" });
+    try {
+      const details = await api<Details>("/ai/details?" + scope, { refresh });
+      update(id, { details, historical: undefined, previousOnly: false });
+      const saved = await api<NotesResponse>("/notes?" + scope);
+      update(id, saved);
+    } catch (e) {
+      update(id, { error: (e as Error).message });
+    } finally {
+      generationFlights.current.delete(id);
+      update(id, { generating: false });
+    }
+  }
+
+  useEffect(() => {
+    if (!findingId) return;
+    const id = findingId;
+    // StrictMode, re-entry, and multiple question views reuse an in-flight open.
+    if (flights.current.has(id)) return;
+    const work = (async () => {
+      update(id, { loading: true, error: "", historical: undefined });
+      try {
+        const [saved, cached] = await Promise.all([
+          api<NotesResponse>("/notes?" + query),
+          api<{
+            available: boolean;
+            details: Details | null;
+            previous_details?: Details | null;
+          }>("/ai/details/cached?" + query),
+        ]);
+        update(id, {
+          ...saved,
+          ...(cached.details || cached.previous_details
+            ? { details: cached.details ?? cached.previous_details! }
+            : {}),
+          loading: false,
+          previousOnly: !cached.available,
+        });
+        if (!cached.available) await generateFor(id, query, false);
+      } catch (e) {
+        update(id, { error: (e as Error).message, loading: false });
+      }
+    })();
+    flights.current.set(id, work);
+    void work.finally(() => flights.current.delete(id));
+    // This hook intentionally keys lifecycle only on canonical scope/identity.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [findingId, team, year]);
+
+  const blocked = view.loading || view.generating || view.saving;
+  async function saveNote() {
+    if (
+      !findingId ||
+      blocked ||
+      saveFlights.current.has(findingId) ||
+      !view.draft.trim()
+    )
+      return;
+    const id = findingId;
+    saveFlights.current.add(id);
+    const prior = pendingNotes.current.get(id);
+    const request =
+      prior?.text === view.draft
+        ? prior
+        : { text: view.draft, note_id: crypto.randomUUID() };
+    pendingNotes.current.set(id, request);
+    update(id, { saving: true, error: "", saved: false });
+    try {
+      const saved = await api<NotesResponse>("/notes?" + query, request);
+      pendingNotes.current.delete(id);
+      update(id, { ...saved, draft: "", saved: true }); // Durable save is visible before AI.
+      await generateFor(id, query, true);
+    } catch (e) {
+      update(id, { error: (e as Error).message });
+    } finally {
+      saveFlights.current.delete(id);
+      update(id, { saving: false });
+    }
+  }
+  async function restore(snapshotId: string) {
+    if (!findingId || blocked) return;
+    // Restoring history must not erase a failed current regeneration/retry state.
+    update(findingId, { loading: true });
+    try {
+      const historical = await api<AISnapshot>(
+        `/ai/snapshots/${encodeURIComponent(snapshotId)}?${query}`,
+      );
+      update(findingId, { historical });
+    } catch (e) {
+      update(findingId, { error: (e as Error).message });
+    } finally {
+      update(findingId, { loading: false });
+    }
+  }
+  const pending =
+    !!view.details &&
+    (view.previousOnly ||
+      (!!view.details.note_ids &&
+        JSON.stringify(view.details.note_ids) !==
+          JSON.stringify(view.notes.map((n) => n.note_id))));
+  return {
+    ...view,
+    blocked,
+    pending,
+    displayed: view.historical?.details ?? view.details,
+    setDraft: (draft: string) => update(key, { draft, saved: false }),
+    saveNote,
+    restore,
+    current: () => update(key, { historical: undefined }),
+    generate: (refresh = true) =>
+      findingId && !blocked
+        ? generateFor(findingId, query, refresh)
+        : Promise.resolve(),
+  };
+}

@@ -1,5 +1,137 @@
 # Implementation assumptions and source precedence
 
+## Live AI acceptance follow-up — October 28, 2026
+
+The user expressly authorized further reasonable live testing on `gw-sb-05` and
+fixes to problems found. See [the live validation report](V2_LIVE_AI_VALIDATION.md)
+and [current matrix](V2_REQUIREMENTS_VERIFICATION.md). Earlier no-more-live-calls
+statements below describe their historical checkpoint, not the current authorization.
+
+- Keep `gpt-5-mini`, the existing Azure endpoint/version, secure credential accessor
+  and zero SDK retries. Generation now uses medium reasoning; conversational chat
+  uses low reasoning. Budgets remain 4,000/3,000 output tokens. These are output
+  quality settings, not a change to statistical qualification or the application architecture.
+- New prompt versions are `13-evidence-reviewed-details` and
+  `12-evidence-reviewed-notes`. Existing historical snapshots stay immutable;
+  revised current generations use separate cache identities.
+- Give the model item-specific score-direction and measurement limits. Means do
+  not establish event frequency, staff consensus or a causal explanation. Q05
+  includes a supervisor **or anyone else at work**, rather than supervisors alone.
+- For a relationship's three questions, give explicit item-theme pairs and
+  distinct exploratory angles (example, contrast, existing practice). The AI
+  writes the actual questions. For overlapping trios, prefer new edges and the
+  full distinct combination rather than re-asking the shared pair alone.
+  Clear causal/two-request constructions and unknown corrupt controls are rejected
+  without replacement/retry. Known GWU NUL separators become spaces; U+0002 is
+  repaired only in bounded English possessive/contraction-apostrophe positions.
+  A narrow validator is not proof of every future sentence's meaning.
+- Prefer an explicit Q00 measurement passage for single-item Q00 contexts when
+  retrieved. Otherwise acknowledge general context only. Broad engagement studies
+  cannot be renamed as direct research evidence about Q00 satisfaction. The corpus,
+  chunks, vectors and source documents have not been changed.
+- Exclude bibliography-only passages beginning with a References heading from
+  new context. Study titles cannot establish study findings. New generation
+  schema/instructions distinguish higher/lower Q11/Q12 ratings from event counts.
+- Give the latest included manager note explicit qualitative prominence, using
+  only the generation's captured IDs. All earlier notes remain context; a
+  concurrently saved later note cannot contaminate an earlier snapshot.
+- Overlap nonredundancy applies to detections. Grouped Score Analysis is descriptive
+  and may reuse a relevant single-item question without failing that guard. Current
+  overlapping detection context excludes superseded prompt-version wording; old
+  snapshots remain stored, not deleted or remapped.
+- Live validation uses private, ignored, isolated QA storage and synthetic notes.
+  Only the existing backend handles credentials. Passing sampled checks does not
+  constitute Group 05 approval or hosted-deployment verification.
+
+## Completion follow-up — confirmed interpretations and approval
+
+Current evidence: [V2_COMPLETION_REPORT.md](V2_COMPLETION_REPORT.md) and
+[V2_REQUIREMENTS_VERIFICATION.md](V2_REQUIREMENTS_VERIFICATION.md).
+
+- User explicitly answered **“Approve metadata-only correction”** on October28,
+  2026. Only Individual→Individual Contribution metadata labels and corresponding
+  notebook definitions/checksums changed. Private originals retained. No response,
+  roster, qualification, progress or historical record was altered.
+- The explicit All-teams default applies to the coordinator's first ordinary
+  Score Analysis entry; explicit team-result links retain the intended team.
+  Later visits keep intentional selection. Team managers cannot select All teams.
+- Lookback means an earlier wave (default immediately previous), never an equal
+  or future wave. Score/percentile/category changes use that comparison's own
+  unrounded data/reference units.2022 has no earlier reference.
+- Home progress, next conversations and activity follow selected team/year.
+  Its comparison plot and heatmap retain all authorized rows, as their explicit
+  written requirements specify; copy explains the distinction.
+- Remaining diagnostic-tier language is implemented as read-only internal
+  sensitivity for Welch/Fisher candidates. It cannot select alpha or relax
+  Connected criteria. No methodological decision or threshold is reopened.
+- Historical relationship view is descriptive annual Pearson comparison for
+  the current pair/trio. It neither claims qualification in every wave nor
+  transfers completion between survey years. The existing Pearson operation is
+  shared with qualification, with identical all 55 numerical results.
+- Score Analysis includes all scoped saved feedback/notes and manager user chat
+  turns, attributed as context, excluding assistant text. Chat is not converted
+  to Saved Notes and cannot complete a detection. Provider context-size failures
+  remain explicit; context is no longer silently truncated at8000 characters.
+- Overlap suggestions use latest compatible saved wording as untrusted prior
+  text, not evidence. Exact repeats are rejected without retry; current cache
+  reuse is not invalidated repeatedly by sibling generations. Semantic quality
+  still requires real/human review; fixture passes are not that approval.
+- New generated prose is display-formatted with team names/one decimal before
+  storage; source IDs/facts/old exact snapshots are unchanged. Version7 keys
+  isolate current guidance while retaining original snapshots/caches.
+- No enterprise identity, PostgreSQL service or new deployment is inferred from
+  this work. Render Free history persistence and actual hosted acceptance remain
+  explicit constraints, not silently approved infrastructure choices.
+
+The earlier recorded choices below are historical wherever this section or the
+confirmed v2 rules supersede them.
+
+## Phase 6 integration choices — October 28, 2026
+
+Current evidence and remaining decisions are in
+[Phase 6 validation](V2_PHASE6_VALIDATION.md) and the
+[v2 requirements matrix](V2_REQUIREMENTS_VERIFICATION.md). These choices do not
+reopen fixed .05 / strict positive .75 or the confirmed overlap/progress rules:
+
+- Chat references the exact server-resolved, scope-checked immutable snapshot
+  currently displayed. A UUID is accepted from the client, not trusted generated
+  text or analytical numbers. A missing/other-scope snapshot is rejected before
+  the provider; pre-snapshot legacy suggestion wording is not fabricated.
+- Successful new details generation/refresh and chat append activity metadata to
+  existing `events_v2`. Cache hits/failures do not create successful-generation
+  events; interactions never change completion. Historical missing interactions
+  are not backfilled. Home activity applies selected team/year; broader Home
+  overview/recommendation filter semantics still require clarification.
+- Home resumes a stable finding ID rather than selecting only its first question.
+  Historical findings no longer displayed produce a clear preservation message;
+  no status is assigned to another finding as a substitute.
+- AI instructions now explicitly distinguish Connected versus Fisher qualification,
+  require neutral noncausal explanations and coherent relationship questions, and
+  supply team names/one-decimal prose guidance. Versioned cache keys preserve
+  earlier output as history/previous output. Revised semantic quality remains
+  unverified live because all 14 authorized requests were consumed; instructions
+  and passing fixture tests do not establish output quality.
+- Missing/invalid datasets produce a fixed actionable503 message instead of
+  exposing internal validation details. No imputation or data rewrite occurs.
+
+The matrix also records remaining exported hierarchy metadata, supporting Score
+Analysis/Home requirements, historical relationship presentation, diagnostic-tier
+wording and hosted preservation decisions. Existing code is not evidence of team
+approval. Earlier recorded assumptions below remain historical where superseded.
+
+**V2 status:** the original statistical assumptions below record the earlier v1
+implementation. [Phase 2](V2_PHASE2_STATISTICS.md) supersedes adaptive alpha and
+direction-only Connected qualification with fixed .05, strict r > .75 and an
+all-item Welch gate. [Phase 3](V2_PHASE3_PROGRESS.md) activates the confirmed
+overlap/progress rules documented in [the v2 contracts](V2_PHASE1_CONTRACTS.md).
+Earlier issue-parent and sign-reversal assumptions below are historical, not
+current policy. [Phase 4](V2_PHASE4_NOTES_AI.md) now implements Saved Notes,
+automatic generation and immutable historical snapshots. Its report records
+snapshot anchoring, legacy preservation and failure-recovery choices. [Phase 5](V2_PHASE5_PRESENTATION.md) now completes
+the explicit v2 presentation updates; its report documents display-only colors,
+rounding, protected metadata normalization and permission-aware heatmap behavior.
+Phase 6 validation is recorded above; full v2 compliance is not yet signed off.
+
 The user's authorization to build independently supersedes earlier requirements to obtain approval at every generation/development step. Existing Goal Prompt, source documents and connectivity notebook are unchanged. Statistical formulas, detection thresholds and dataset schemas follow the Goal Prompt.
 
 ## Statistical methodology

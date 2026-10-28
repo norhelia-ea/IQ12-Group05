@@ -1,4 +1,10 @@
+import { cachedDetectionFixture } from "./ai-fixture";
 import { test, expect } from "@playwright/test";
+
+test.beforeEach(async ({ page }, info) => {
+  if (!info.title.includes("persisted real AI output"))
+    await cachedDetectionFixture(page);
+});
 
 test("manager can explore scores, patterns, evidence, and reversible completion", async ({
   page,
@@ -108,7 +114,7 @@ test("persisted real AI output loads without a generation request", async ({
   expect(generationCalls).toEqual([]);
 });
 
-test("all-team scores, relationships and team details stay usable", async ({
+test("all-team scores, score heatmap and team details stay usable", async ({
   page,
 }) => {
   await page.goto("/");
@@ -125,9 +131,7 @@ test("all-team scores, relationships and team details stay usable", async ({
   await expect(page.locator(".team-performance-details")).toBeVisible();
   await expect(page.locator(".error-banner")).toHaveCount(0);
   await page.getByRole("button", { name: "Home", exact: true }).click();
-  await page
-    .getByRole("button", { name: "Relationships", exact: true })
-    .click();
-  await expect(page.locator(".heatmap")).toBeVisible();
+  await page.getByRole("button", { name: "Heatmap", exact: true }).click();
+  await expect(page.locator(".team-score-heatmap")).toBeVisible();
   await expect(page.locator(".error-banner")).toHaveCount(0);
 });

@@ -2,7 +2,7 @@ from functools import lru_cache
 import pandas as pd
 import numpy as np
 from .config import ROOT, QUESTIONS, WORDING, SHORT, HIERARCHY
-from .analytics import analyze, percentile
+from .analytics import analyze, percentile, correlation_matrix
 
 
 class DataRepository:
@@ -34,7 +34,7 @@ class DataRepository:
         return analyze(self.selected(team_id, year), self.benchmark_year(year), team_id, year)
 
     def question_metadata(self):
-        return [{"id": q, "text": WORDING[i], "short": SHORT[i], "hierarchy": HIERARCHY[i]} for i,q in enumerate(QUESTIONS)]
+        return [{"id": q, "text": WORDING[i], "short": SHORT[i], "hierarchy": "Individual Contribution" if HIERARCHY[i] == "Individual" else HIERARCHY[i]} for i,q in enumerate(QUESTIONS)]
 
     def score_summary(self, team_id, year):
         frame = self.selected(team_id, year)
@@ -58,11 +58,19 @@ class DataRepository:
         for y in range(2022, 2027):
             f = self.selected(team_id,y)
             b = self.benchmark_year(y)
-            historical.append({"year": y, "overall": float(f[QUESTIONS[1:]].mean().mean()),
+            role = next((t["team_name"] for t in self.teams if t["team_id"] == team_id), None)
+            if team_id == "all":
+                historical_refs = b.groupby("organization_id")[QUESTIONS].mean()
+            else:
+                role_ids = self.tables["benchmark"]["teams"].query("team_name == @role").team_id
+                historical_refs = b[b.team_id.isin(role_ids)].groupby("team_id")[QUESTIONS].mean()
+            employee_scores = f[QUESTIONS[1:]].mean(axis=1)
+            historical.append({"overall_percentile": percentile(float(employee_scores.mean()), historical_refs[QUESTIONS[1:]].mean(axis=1)),
+                               "levels": {"engaged": int((employee_scores>=4).sum()), "not_engaged": int(((employee_scores>=3)&(employee_scores<4)).sum()), "actively_disengaged": int((employee_scores<3).sum())},
+                               "year": y, "overall": float(f[QUESTIONS[1:]].mean().mean()),
                                "questions": {q: float(f[q].mean()) for q in QUESTIONS},
                                "benchmark": {q: float(b[q].mean()) for q in QUESTIONS}})
-        with np.errstate(invalid="ignore",divide="ignore"):
-            correlations=np.corrcoef(frame[QUESTIONS].to_numpy(dtype=float),rowvar=False)
+        correlations=correlation_matrix(frame[QUESTIONS].to_numpy(dtype=float))
         organization=self.selected("all",year)
         return {"team_id": team_id, "year": year, "respondents": len(frame), "overall": mean,
                 "correlations":[[float(v) if np.isfinite(v) else None for v in row] for row in correlations],

@@ -1,5 +1,48 @@
 # Validation record
 
+## Current live AI acceptance — October 28, 2026
+
+Read [V2_LIVE_AI_VALIDATION.md](V2_LIVE_AI_VALIDATION.md) and the
+[updated matrix](V2_REQUIREMENTS_VERIFICATION.md): **125 complete,1 awaiting Group05
+manager acceptance,1 hosted verification pending**. Final checks: **140 Python tests
+passed;28 offline Chrome tests passed with1 deliberate skip;1 additional real-browser
+GWU workflow passed**. All five note categories, all four detection types, overlapping
+suggestions, cumulative Saved Notes, exact restore/cache, natural chat/follow-ups and
+actual source support were checked. Current follow-up usage: **141 started requests
+(69 query embeddings,72 Responses), including1 rate limit and1 interrupted invocation
+without a recoverable outcome**; no automatic retries. Build/preflight pass; all60
+protected assets and55 complete analytical outputs remain identical. No Git/deployment
+action occurred. Older checkpoints below must not be read as current sign-off.
+
+## Historical completion follow-up — before authorized live acceptance
+
+See [V2_COMPLETION_REPORT.md](V2_COMPLETION_REPORT.md) and the updated
+[127-group matrix](V2_REQUIREMENTS_VERIFICATION.md): **120 complete, 6 awaiting
+live/human acceptance, 1 hosted verification pending**. Current results are
+**132 Python tests passed; 28 browser tests passed, 1 deliberately skipped**;
+TypeScript/Vite and packaged deployment checks pass. All 55 analytical outputs and
+existing score values remain identical. Only the explicitly approved metadata
+labels/notebook definitions/checksums changed; survey/roster/RAG/history bytes did
+not. New live GWU calls: **0**. The earlier checkpoint below is historical.
+
+## Current v2 verification — October 28, 2026
+
+Read [Phase 6 validation](V2_PHASE6_VALIDATION.md) and the
+[complete current requirements matrix](V2_REQUIREMENTS_VERIFICATION.md).
+Final current results: **124 Python tests passed; 24 browser tests passed,
+one deliberately skipped; TypeScript/Vite build and deployment preflight passed**.
+All 14 approved live requests were consumed before interruption (6 embeddings,
+8 Responses); no further live request was made on resume. Seven Responses calls
+succeeded; one hit HTTP429 without retry. Revised AI instructions/context have
+offline coverage, not renewed live semantic acceptance. Remaining supporting UI,
+metadata, interpretation and deployment acceptance items are explicitly listed.
+Full v2 compliance is **not** claimed. All 60 protected assets and all 55 complete
+analyses/score summaries match the Phase 6 baseline.
+
+The sections below are **historical checkpoints**, including superseded adaptive,
+correlation/Connected and no-automatic-generation descriptions. They do not define
+the current v2 statistical or UI policy and must not be used as current signoff.
+
 ## Completed foundations
 
 - Independent Willowmere and benchmark generation, structural validation and byte-for-byte reproduction from fixed seeds.

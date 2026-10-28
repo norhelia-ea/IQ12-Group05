@@ -2,46 +2,85 @@ import { ArrowUpRight, ArrowDownRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Citation, Finding, Question, ScoreSummary } from "./types";
 
-export const format = (n: number, d = 2) =>
-  Number.isFinite(n) ? n.toFixed(d) : "—";
+import {
+  format,
+  scoreColor,
+  hierarchyPalette,
+  relationshipStyle,
+} from "./presentation";
+export { format } from "./presentation";
 export const percentage = (done: number, total: number) =>
-  total ? Math.round((100 * done) / total) : 0;
+  total ? Math.round((1000 * done) / total) / 10 : 0;
 export function Logo() {
   return (
     <div className="logo">
-      <svg viewBox="0 0 46 46" aria-hidden="true">
-        <g stroke="#76846f" strokeWidth="1">
-          <path d="M23 5L38 14L38 31L23 41L8 31L8 14ZM8 14L38 31M38 14L8 31M23 5V41M8 14L23 23L38 14M8 31L23 23L38 31" />
-        </g>
-        {[
-          [23, 5],
-          [38, 14],
-          [38, 31],
-          [23, 41],
-          [8, 31],
-          [8, 14],
-          [23, 23],
-        ].map(([x, y], i) => (
-          <circle
-            key={i}
-            cx={x}
-            cy={y}
-            r={i === 6 ? 6 : 4}
-            fill={
-              [
-                "#c6d5b5",
-                "#d5bc8f",
-                "#93b4ae",
-                "#bdadc5",
-                "#e0b6a0",
-                "#a9bacc",
-                "#687360",
-              ][i]
-            }
-            stroke="#52654c"
-            strokeWidth=".6"
-          />
-        ))}
+      <svg
+        viewBox="0 0 64 64"
+        role="img"
+        aria-label="IQ12 globe with twelve connected hierarchy nodes"
+      >
+        {Array.from({ length: 12 }, (_, i) => {
+          const angle = (i * Math.PI) / 6 - Math.PI / 2;
+          const x = 32 + 26 * Math.cos(angle),
+            y = 32 + 26 * Math.sin(angle);
+          const category =
+            i < 2
+              ? "Basic Needs"
+              : i < 6
+                ? "Individual Contribution"
+                : i < 10
+                  ? "Teamwork"
+                  : "Growth";
+          return (
+            <g key={i}>
+              <line
+                x1="32"
+                y1="32"
+                x2={x}
+                y2={y}
+                stroke="#20251f"
+                strokeWidth="1.8"
+              />
+              <circle
+                className="logo-node"
+                cx={x}
+                cy={y}
+                r="3.5"
+                fill={hierarchyPalette(category).stroke}
+                stroke="#20251f"
+                strokeWidth="1.2"
+              />
+            </g>
+          );
+        })}
+        <circle
+          className="logo-globe"
+          cx="32"
+          cy="32"
+          r="15"
+          fill="#b5dce8"
+          stroke="#20251f"
+          strokeWidth="2"
+        />
+        <ellipse
+          cx="32"
+          cy="32"
+          rx="7"
+          ry="15"
+          fill="none"
+          stroke="#20251f"
+          strokeWidth=".8"
+        />
+        <ellipse
+          cx="32"
+          cy="32"
+          rx="15"
+          ry="6"
+          fill="none"
+          stroke="#20251f"
+          strokeWidth=".8"
+        />
+        <path d="M17 32H47M32 17V47" stroke="#20251f" strokeWidth=".8" />
       </svg>
       <span>
         IQ<sup>12</sup>
@@ -69,13 +108,19 @@ export function Gauge({ value, size = 100 }: { value: number; size?: number }) {
       <path
         d="M12 62 A48 48 0 0 1 108 62"
         fill="none"
-        stroke={value >= 4 ? "#657d59" : value >= 3 ? "#b89a5c" : "#ad7567"}
+        stroke={scoreColor(value)}
         strokeWidth="8"
         strokeLinecap="round"
         pathLength="100"
         strokeDasharray={`${(value / 5) * 100} 100`}
       />
-      <text x="60" y="57" textAnchor="middle" className="gauge-value">
+      <text
+        x="60"
+        y="57"
+        textAnchor="middle"
+        className="gauge-value"
+        style={{ fill: scoreColor(value) }}
+      >
         {format(value)}
       </text>
       <text x="60" y="75" textAnchor="middle" className="chart-small">
@@ -152,8 +197,8 @@ export function Trend({
             cx={x(i)}
             cy={y(question ? h.questions[question] : h.overall)}
             r={h.year === data.year ? 5 : 3.5}
-            fill={h.year === data.year ? "#687360" : "#fdfcf8"}
-            stroke="#687360"
+            fill={scoreColor(question ? h.questions[question] : h.overall)}
+            stroke={scoreColor(question ? h.questions[question] : h.overall)}
             strokeWidth="2"
           >
             <title>
@@ -255,7 +300,7 @@ export function Network({
           b = position(e.b),
           mx = (a[0] + b[0]) / 2,
           my = (a[1] + b[1]) / 2;
-        const strong = Math.abs(e.team_r) > 0.7;
+        const relationship = relationshipStyle(e.team_r);
         return (
           <g key={e.a + e.b}>
             <line
@@ -263,7 +308,7 @@ export function Network({
               y1={a[1]}
               x2={b[0]}
               y2={b[1]}
-              stroke={strong ? "#9aa98c" : "#c5b389"}
+              stroke="#a6ad9c"
               strokeWidth="2"
             />
             <rect
@@ -274,16 +319,17 @@ export function Network({
               rx="8"
               fill="#fdfcf8"
             />
-            <text x={mx} y={my - 8} textAnchor="middle" className="edge-label">
-              {strong
-                ? "Strong"
-                : Math.abs(e.team_r) >= 0.4
-                  ? "Moderate"
-                  : "Weak"}{" "}
-              relationship
+            <text
+              x={mx}
+              y={my - 8}
+              textAnchor="middle"
+              className="edge-label"
+              style={{ fill: relationship.color }}
+            >
+              {relationship.label} relationship
             </text>
             <text x={mx} y={my + 9} textAnchor="middle" className="edge-value">
-              r = {format(e.team_r, 3)}
+              r = {format(e.team_r)}
             </text>
             <text
               x={mx}
@@ -291,7 +337,7 @@ export function Network({
               textAnchor="middle"
               className="chart-small"
             >
-              Benchmark {format(e.benchmark_r, 3)}
+              Benchmark {format(e.benchmark_r)}
             </text>
           </g>
         );
@@ -306,8 +352,8 @@ export function Network({
               cx={x}
               cy={y}
               r="39"
-              fill="#f1f4eb"
-              stroke="#809172"
+              fill={hierarchyPalette(meta.hierarchy).fill}
+              stroke={hierarchyPalette(meta.hierarchy).stroke}
               strokeWidth="1.5"
             />
             <circle cx={x} cy={y} r="33" fill="none" stroke="#dce3d3" />
@@ -317,7 +363,13 @@ export function Network({
             <text x={x} y={y + 62} textAnchor="middle" className="node-label">
               {meta.short}
             </text>
-            <text x={x} y={y + 82} textAnchor="middle" className="chart-small">
+            <text
+              x={x}
+              y={y + 82}
+              textAnchor="middle"
+              className="chart-small"
+              style={{ fill: scoreColor(score.team_mean) }}
+            >
               Score {format(score.team_mean)} · {score.gap > 0 ? "+" : ""}
               {format(score.gap)} vs. benchmark
             </text>

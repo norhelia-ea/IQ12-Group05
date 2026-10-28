@@ -8,7 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from .config import ROOT, RAG_DIR, allowed_origins, secure_cookies
 from .data import DataRepository
 from .storage import Store
-from .schemas import SessionInput, StatusInput, GrantInput, AIInput, ChatInput
+from .schemas import SessionInput, StatusInput, FeedbackInput, NoteInput, GrantInput, AIInput, ChatInput
 from .ai.client import AIUnavailable, protect_text
 from .ai.rag import source_records
 from .ai.service import AIService, facts_for
@@ -17,7 +17,10 @@ app = FastAPI(title="IQ12 2.0", docs_url="/api/docs", openapi_url="/api/openapi.
 
 @lru_cache
 def repository():
-    return DataRepository()
+    try:
+        return DataRepository()
+    except (AssertionError, OSError, ValueError, KeyError):
+        raise HTTPException(503,"The synthetic datasets are missing or failed validation. Restore the reviewed data files and restart the backend; no responses were imputed.") from None
 
 @lru_cache
 def store():
@@ -72,14 +75,14 @@ def finding(team_id,year,finding_id,person):
 def public_finding(item):
     facts = facts_for(item)
     return {"id":item["id"],"type":item["type"],"questions":item["questions"],"edges":facts["relationships"],
-            "scores":facts["scores"],"issue_id":item["issue_id"],"primary_representation":item["primary_representation"]}
+            "scores":facts["scores"], **{key:item[key] for key in ("issue_id", "primary_representation", "displayed", "suppression_reason", "represented_by_ids", "covered_by_displayed_relationship_ids", "counts_toward_progress", "progress_id")}}
 
 def progress_payload(analysis,states):
-    ids = {i["issue_id"] for i in analysis["inventory"]}
+    ids = {i["progress_id"] for i in analysis["inventory"] if i["counts_toward_progress"]}
     done = {key for key,state in states.items() if state["addressed"]}
     by_question = {}
     for q in analysis["coverage"]:
-        subset = {i["issue_id"] for i in analysis["inventory"] if q in i["questions"]}
+        subset = {i["progress_id"] for i in analysis["inventory"] if i["counts_toward_progress"] and q in i["questions"]}
         by_question[q] = {"total":len(subset),"done":len(subset&done),"qualified_findings":analysis["coverage"][q]}
     return {"total":len(ids),"done":len(ids&done),"questions":by_question}
 
@@ -125,10 +128,55 @@ def analysis(team_id:str,year:int=Query(default=2026,ge=2022,le=2026),person=Dep
     if team_id=="all":
         raise HTTPException(400,"Select an individual team")
     result = repository().analysis(team_id,year)
-    states = store().statuses(team_id,year)
+    states = store().detection_states(team_id,year)
     return {"team_id":team_id,"year":year,"inventory":[public_finding(i) for i in result["inventory"]],
             "progress":progress_payload(result,states),"states":states,"correlations":result["correlations"],
-            "benchmark_definition":result["benchmark_definition"]}
+            "benchmark_definition":result["benchmark_definition"], "legacy_records":store().legacy_records(team_id,year)}
+
+@app.get("/api/relationship-history")
+def relationship_history(team_id:str,finding_id:str,year:int=Query(ge=2022,le=2026),person=Depends(profile)):
+    item=finding(team_id,year,finding_id,person)
+    import numpy as np
+    from .config import QUESTIONS
+    from .analytics import correlation_matrix
+    result=[]
+    for wave in range(2022,2027):
+        team=repository().selected(team_id,wave)
+        benchmark=repository().benchmark_year(wave)
+        team_r=correlation_matrix(team[QUESTIONS].to_numpy(dtype=float))
+        benchmark_r=correlation_matrix(benchmark[QUESTIONS].to_numpy(dtype=float))
+        edges=[]
+        for edge in item['edges']:
+            a,b=edge['a'],edge['b']
+            rt=float(team_r[QUESTIONS.index(a),QUESTIONS.index(b)])
+            rb=float(benchmark_r[QUESTIONS.index(a),QUESTIONS.index(b)])
+            edges.append({'a':a,'b':b,'team_r':rt if np.isfinite(rt) else None,
+                          'benchmark_r':rb if np.isfinite(rb) else None})
+        result.append({'year':wave,'edges':edges})
+    return {'team_id':team_id,'selected_year':year,'questions':item['questions'],
+            'history':result,'description':'Descriptive same-year correlations; not a historical qualification or completion claim.'}
+
+@app.get("/api/coverage")
+def coverage_report(person=Depends(profile)):
+    if person!='coordinator':
+        raise HTTPException(403,'Coverage reporting is restricted to the cross-team manager')
+    from scripts.coverage_report import build_report
+    return build_report(repository())
+
+@app.get("/api/diagnostics")
+def diagnostics(team_id:str,year:int=Query(ge=2022,le=2026),person=Depends(profile)):
+    ensure_team(team_id,person)
+    if person!='coordinator':
+        raise HTTPException(403,'Internal diagnostics are restricted to the cross-team manager')
+    if team_id=='all':
+        raise HTTPException(400,'Select one team')
+    from .analytics import candidates
+    candidates_,_,_=candidates(repository().selected(team_id,year),repository().benchmark_year(year),team_id,year)
+    # Sensitivity labels for Welch/Fisher candidates only. No selection, display or progress is changed.
+    rows=[{'id':i['id'],'type':i['type'],'questions':i['questions'],'p_value':i['p_value'],
+           'qualifies_at':{str(level):i['p_value']<=level for level in (.05,.10,.15,.20)}}
+          for i in candidates_ if i['type'] in {'Score Difference','Unique Relationship'}]
+    return {'active_alpha':.05,'diagnostic_only':True,'candidates':rows}
 
 @app.get("/api/evidence")
 def evidence(team_id:str,finding_id:str,year:int=Query(ge=2022,le=2026),person=Depends(profile)):
@@ -136,22 +184,40 @@ def evidence(team_id:str,finding_id:str,year:int=Query(ge=2022,le=2026),person=D
         raise HTTPException(403,"Internal evidence is restricted to the cross-team manager")
     item=finding(team_id,year,finding_id,person)
     run=repository().analysis(team_id,year)
-    return {"finding":item,"active_alpha":run["alpha"],"coverage_shortfall":run["coverage_shortfall"],"ladder":run["ladder"],"benchmark_definition":run["benchmark_definition"]}
+    return {"finding":item,"active_alpha":run["alpha"],"coverage_shortfall":run["coverage_shortfall"],"ladder":run["ladder"],"benchmark_definition":run["benchmark_definition"],
+            "qualification_policy":run["qualification_policy"],"zero_detection_questions":run["zero_detection_questions"]}
 
 @app.post("/api/status")
 def status(body:StatusInput,team_id:str,finding_id:str,year:int=Query(ge=2022,le=2026),person=Depends(profile)):
     item=finding(team_id,year,finding_id,person)
+    if not item["counts_toward_progress"]:
+        raise HTTPException(409,"This finding has no independent progress item")
+    if body.feedback is not None:
+        protect_text(body.feedback)
+    store().update_detection(item["id"],team_id,year,person,addressed=body.addressed,feedback=body.feedback)
+    return analysis(team_id,year,person)
+
+@app.post("/api/feedback")
+def feedback(body:FeedbackInput,team_id:str,finding_id:str,year:int=Query(ge=2022,le=2026),person=Depends(profile)):
+    item=finding(team_id,year,finding_id,person)
+    if not item["displayed"]:
+        raise HTTPException(409,"This finding is preserved internally but is not displayed")
     protect_text(body.feedback)
-    store().update_status(item["issue_id"],team_id,year,body.addressed,body.feedback,person)
+    store().update_detection(item["id"],team_id,year,person,feedback=body.feedback)
     return analysis(team_id,year,person)
 
 @app.get("/api/activity")
-def activity(person=Depends(profile)):
+def activity(team_id:str|None=None,year:int|None=Query(default=None,ge=2022,le=2026),person=Depends(profile)):
     allowed = [t["team_id"] for t in repository().teams] if person=="coordinator" else [person]
     for tid in allowed:
         ensure_team(tid,person)
+    if team_id is not None and team_id!="all":
+        ensure_team(team_id,person)
+        allowed=[team_id]
     with store().db() as db:
-        rows = [dict(r) for r in db.execute("SELECT * FROM issue_status ORDER BY updated_at DESC LIMIT 100") if r["team_id"] in allowed]
+        rows = [dict(r) for r in db.execute("""SELECT finding_id AS issue_id,team_id,year,addressed,feedback,actor AS updated_by,created_at AS updated_at,kind,0 AS legacy FROM events_v2
+            UNION ALL SELECT issue_id,team_id,year,addressed,feedback,updated_by,updated_at,'legacy',1 FROM issue_status
+            ORDER BY updated_at DESC""") if r["team_id"] in allowed and (year is None or r["year"]==year)]
     return rows[:8]
 
 @app.get("/api/access")
@@ -176,18 +242,62 @@ def grant(team_id:str,body:GrantInput,person=Depends(profile)):
 @app.post("/api/ai/details")
 def details(body:AIInput,team_id:str,finding_id:str,year:int=Query(ge=2022,le=2026),person=Depends(profile)):
     item=finding(team_id,year,finding_id,person)
-    feedback=store().statuses(team_id,year).get(item["issue_id"],{}).get("feedback","")
-    return ai().generate(item,feedback,body.refresh)
+    if not item["displayed"]:
+        raise HTTPException(409,"This finding is preserved internally but is not displayed")
+    feedback,note_ids=store().note_context(team_id,year,item["id"])
+    item={**item,"team_name":next(t['team_name'] for t in repository().teams if t['team_id']==team_id)}
+    result=ai().generate(item,feedback,body.refresh,note_ids=note_ids)
+    if not result.get("cached"):
+        store().record_activity(item["id"],team_id,year,"refresh" if body.refresh else "generation",person)
+    return result
 
 @app.get("/api/ai/details/cached")
 def cached_details(team_id:str,finding_id:str,year:int=Query(ge=2022,le=2026),person=Depends(profile)):
     item=finding(team_id,year,finding_id,person)
-    feedback=store().statuses(team_id,year).get(item["issue_id"],{}).get("feedback","")
+    feedback,note_ids=store().note_context(team_id,year,item["id"])
     try:
-        saved=ai().cached_details(item,feedback)
+        saved=ai().cached_details(item,feedback,note_ids=note_ids)
     except AIUnavailable:
         saved=None
-    return {"available":saved is not None,"details":saved}
+    previous=store().snapshot(team_id,year,item["id"])
+    previous_details=previous["details"] if previous else None
+    if saved is None and previous_details is None:
+        # Keep a compatible pre-notes v2 cache visible during upgrade/failure.
+        # It is a previous output, never an invented historical snapshot.
+        old_feedback=store().detection_states(team_id,year).get(item["id"],{}).get("feedback","")
+        try:
+            previous_details=ai().cached_details(item,old_feedback,prompt_version="2")
+        except AIUnavailable:
+            pass
+    return {"available":saved is not None,"details":saved,"previous_details":previous_details}
+
+@app.get("/api/notes")
+def notes(team_id:str,finding_id:str,year:int=Query(ge=2022,le=2026),person=Depends(profile)):
+    item=finding(team_id,year,finding_id,person)
+    previous=store().detection_states(team_id,year).get(item["id"],{})
+    return {"notes":store().notes(team_id,year,item["id"]),"preserved_feedback":previous if previous.get("feedback") else None}
+
+@app.post("/api/notes")
+def save_note(body:NoteInput,team_id:str,finding_id:str,year:int=Query(ge=2022,le=2026),person=Depends(profile)):
+    item=finding(team_id,year,finding_id,person)
+    if not item["displayed"]:
+        raise HTTPException(409,"This finding is preserved internally but is not displayed")
+    if not body.text.strip():
+        raise HTTPException(422,"Enter a note before saving")
+    protect_text(body.text)
+    try:
+        store().append_note(team_id,year,finding_id,str(body.note_id),body.text,person)
+    except ValueError:
+        raise HTTPException(409,"Note identifier is already in use") from None
+    return notes(team_id,finding_id,year,person)
+
+@app.get("/api/ai/snapshots/{snapshot_id}")
+def snapshot(snapshot_id:str,team_id:str,finding_id:str,year:int=Query(ge=2022,le=2026),person=Depends(profile)):
+    finding(team_id,year,finding_id,person)
+    saved=store().snapshot(team_id,year,finding_id,snapshot_id)
+    if not saved:
+        raise HTTPException(404,"No saved AI snapshot exists for this detection")
+    return saved
 
 @app.get("/api/ai/history")
 def history(team_id:str,finding_id:str,year:int=Query(ge=2022,le=2026),person=Depends(profile)):
@@ -203,8 +313,16 @@ def chat(body:ChatInput,team_id:str,finding_id:str,year:int=Query(ge=2022,le=202
         raise HTTPException(400,"The selected question does not belong to this detection")
     item = {**item, 'selected_question': body.question or item['questions'][0],
             'team_name': next(t['team_name'] for t in repository().teams if t['team_id'] == team_id)}
-    feedback=store().statuses(team_id,year).get(item["issue_id"],{}).get("feedback","")
-    return ai().chat(item,feedback,body.message)
+    if body.snapshot_id is not None:
+        displayed=store().snapshot(team_id,year,item['id'],str(body.snapshot_id))
+        if displayed is None:
+            raise HTTPException(404,"The displayed AI snapshot is unavailable for this detection")
+        item['displayed_ai']={"snapshot_id":displayed["snapshot_id"],"note_ids":displayed["note_ids"],
+                              "details":displayed["details"]}
+    feedback,_=store().note_context(team_id,year,item["id"])
+    result=ai().chat(item,feedback,body.message)
+    store().record_activity(item["id"],team_id,year,"chat",person)
+    return result
 
 @app.post("/api/ai/score-notes")
 def score_notes(body:AIInput,team_id:str,questions:str,year:int=Query(ge=2022,le=2026),person=Depends(profile)):
@@ -215,10 +333,11 @@ def score_notes(body:AIInput,team_id:str,questions:str,year:int=Query(ge=2022,le
     if qs not in groups:
         raise HTTPException(400,"Choose a documented question hierarchy group")
     summary=repository().score_summary(team_id,year)
-    item={"id":f"{team_id}:{year}:Score Analysis:{'-'.join(qs)}","type":"Score Analysis", "team_id":team_id,"year":year,"questions":qs,"edges":[],
+    item={"id":f"{team_id}:{year}:Score Analysis:{'-'.join(qs)}","type":"Score Analysis", "team_id":team_id,"team_name":"All teams" if team_id=="all" else next(t['team_name'] for t in repository().teams if t['team_id']==team_id),"year":year,"questions":qs,"edges":[],
           "scores":{q:{"team_mean":summary["questions"][q]["mean"],"benchmark_mean":summary["questions"][q]["benchmark_mean"],"gap":summary["questions"][q]["gap"],"team_n":summary["respondents"],"benchmark_n":len(repository().benchmark_year(year))} for q in qs}}
-    feedback="\n".join(s["feedback"] for s in store().statuses(team_id,year).values() if s["feedback"])
-    return ai().generate(item,feedback[:8000],body.refresh)
+    item['team_names']={t['team_id']:t['team_name'] for t in repository().teams if team_id=='all' or t['team_id']==team_id}
+    feedback=store().team_note_context(team_id,year)
+    return ai().generate(item,feedback,body.refresh)
 
 @app.get("/api/sources/{source_id}")
 def source(source_id:str,person=Depends(profile)):

@@ -40,4 +40,4 @@ WORDING = [
     "This last year, I have had opportunities at work to learn and grow.",
 ]
 SHORT = ["Overall satisfaction", "Clear expectations", "Resources & equipment", "Using strengths", "Recognition", "Personal support", "Development", "Employee voice", "Purpose", "Commitment to quality", "Connection", "Progress conversations", "Learning & growth"]
-HIERARCHY = ["Overall Satisfaction"] + ["Basic Needs"] * 2 + ["Individual"] * 4 + ["Teamwork"] * 4 + ["Growth"] * 2
+HIERARCHY = ["Overall Satisfaction"] + ["Basic Needs"] * 2 + ["Individual Contribution"] * 4 + ["Teamwork"] * 4 + ["Growth"] * 2
