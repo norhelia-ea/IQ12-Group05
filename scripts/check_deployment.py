@@ -24,6 +24,16 @@ def check(require_key=False):
             if hashlib.sha256((ROOT / path).read_bytes()).hexdigest() != expected:
                 raise ValueError("A synthetic dataset failed its deployment checksum")
             count += 1
+    # Verify the actual V2 response files as well as the preserved originals.
+    candidate = ROOT / "data_generation/willowmere/candidates/varied_correlations_v2"
+    provenance = json.loads((candidate / "METHODOLOGY.json").read_text())
+    names = {"organizations", "teams", "questions", "synthetic_engagement"}
+    if set(provenance["candidate_sha256"]) != names:
+        raise ValueError("Incomplete V2 synthetic dataset provenance")
+    for name, expected in provenance["candidate_sha256"].items():
+        if hashlib.sha256((candidate / "outputs" / f"{name}.csv").read_bytes()).hexdigest() != expected:
+            raise ValueError("The approved V2 dataset failed its deployment checksum")
+        count += 1
     manifest = json.loads((RAG_DIR / "MANIFEST.json").read_text())
     for name, expected in manifest["sha256"].items():
         if name not in {"rag-chunks.json", "rag-vectors.npy"}:

@@ -6,8 +6,8 @@ ROOT = Path(__file__).resolve().parents[2]
 LOCAL_PROFILE = os.environ.get("IQ12_LOCAL_PROFILE", "original")
 if LOCAL_PROFILE not in {"original", "validated-v2"}:
     raise ValueError("Unknown IQ12 local profile")
-if LOCAL_PROFILE == "validated-v2" and os.environ.get("RENDER") == "true":
-    raise ValueError("The validated V2 profile is authorized for local use only")
+# The approved V2 policy is shared by local and hosted launches. Each host
+# retains its own isolated V2 database; Original history is never reassigned.
 LOCAL_V2 = LOCAL_PROFILE == "validated-v2"
 ORIGINAL_RUNTIME = ROOT / "runtime"
 RUNTIME = ORIGINAL_RUNTIME / "local-v2" if LOCAL_V2 else ORIGINAL_RUNTIME

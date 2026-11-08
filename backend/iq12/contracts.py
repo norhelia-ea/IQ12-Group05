@@ -71,7 +71,7 @@ class V2QualificationPolicy(FrozenContract):
 
 
 class LocalV2QualificationPolicy(FrozenContract):
-    """Explicitly approved local configuration; never the hosted default."""
+    """Approved V2 configuration shared by local and hosted startup."""
     version: Literal["iq12-local-v2-bh05-r070-1"] = "iq12-local-v2-bh05-r070-1"
     alpha: Literal[0.05] = 0.05
     connected_r_min_exclusive: Literal[0.70] = 0.70

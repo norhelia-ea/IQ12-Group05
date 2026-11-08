@@ -65,6 +65,7 @@ import {
 import { useDetectionAI } from "./useDetectionAI";
 
 import {CalculationHelp, ScoreNotesCard, RelationshipHistory} from "./CompletionPanels";
+import {useScoreNotes} from "./useScoreNotes";
 
 import { ReportLauncher } from "./Report";
 import { DailyTip, useDailyTip } from "./DailyTip";
@@ -105,10 +106,10 @@ function App() {
       { team: Team; analysis: Analysis }[]
     >([]),
     [activity, setActivity] = useState<any[]>([]);
-  const [scoreNotes, setScoreNotes] = useState<Record<string, Details>>({});
-  const [scoreNoteStatus, setScoreNoteStatus] = useState<
-    Record<string, { loading: boolean; error: string }>
-  >({});
+  const {values: scoreNotes, status: scoreNoteStatus, generate: generateScoreNotes, forTeam: scoreNotesForTeam, statusForTeam: scoreNoteStatusForTeam} = useScoreNotes({
+    enabled: Boolean(boot) && page === "Score Analysis" && !loading && scores?.team_id === team && scores?.year === year,
+    profile: boot?.profile ?? "", team, year, questions: boot?.questions ?? [],
+  });
   async function loadProfile(profile?: string) {
     try {
       setError("");
@@ -327,35 +328,6 @@ function App() {
     setQuestion(selectedQuestion);
     setResumeTarget({ team: id, year: selectedYear, question: selectedQuestion, findingId });
   }
-  async function notes(
-    group: string,
-    qs: string[],
-    scope = team,
-    refresh = false,
-  ) {
-    if (busy) return;
-    const key = `${scope}:${year}:${group}`;
-    setBusy(true);
-    setScoreNoteStatus((p) => ({ ...p, [key]: { loading: true, error: "" } }));
-    try {
-      const r = await api<Details>(
-        "/ai/score-notes?" + params(scope, year) + "&questions=" + qs.join(","),
-        { refresh },
-      );
-      setScoreNotes((p) => ({ ...p, [key]: r }));
-    } catch (e) {
-      setScoreNoteStatus((p) => ({
-        ...p,
-        [key]: { loading: false, error: (e as Error).message },
-      }));
-    } finally {
-      setBusy(false);
-      setScoreNoteStatus((p) => ({
-        ...p,
-        [key]: { ...(p[key] ?? { error: "" }), loading: false },
-      }));
-    }
-  }
   const comparisonYear = lookback !== null && lookback < year ? lookback : year > 2022 ? year - 1 : null;
   const previousWave = scores?.history.find(h=>h.year===comparisonYear);
   const previous = previousWave?.overall;
@@ -363,10 +335,10 @@ function App() {
     scores?.team_scores.find((t) => t.team_id === team) ??
     scores?.team_scores[0];
   const performanceNote = performanceTeam
-    ? scoreNotes[`${performanceTeam.team_id}:${year}:Team Performance`]
+    ? scoreNotesForTeam(performanceTeam.team_id, "Team Performance")
     : undefined;
   const performanceNoteStatus = performanceTeam
-    ? scoreNoteStatus[`${performanceTeam.team_id}:${year}:Team Performance`]
+    ? scoreNoteStatusForTeam(performanceTeam.team_id, "Team Performance")
     : undefined;
   const questionOrder = [
     ...Array.from(
@@ -761,7 +733,7 @@ function App() {
                               HEALTHCARE PERCENTILE
                             </span>
                             <div className="percentile-ring">
-                              {format(scores.questions[question].percentile)}
+                              <span className="percentile-value">{format(scores.questions[question].percentile)}</span>
                               <sup>th</sup>
                             </div>
                             <small>20 role-matched teams</small>
@@ -1421,7 +1393,7 @@ function App() {
                                     {ordinal(score.percentile)}
                                   </span>
                                 </td>
-                                {firstInGroup && <td rowSpan={groupQuestions.length} className="group-notes-cell"><div className="notes-grid"><ScoreNotesCard key={`${team}:${year}:${group}`} group={group} note={scoreNotes[`${team}:${year}:${group}`]} status={scoreNoteStatus[`${team}:${year}:${group}`]} busy={busy} generate={refresh=>notes(group,groupQuestions.map(x=>x.id),team,refresh)}/></div></td>}
+                                {firstInGroup && <td rowSpan={groupQuestions.length} className="group-notes-cell"><div className="notes-grid"><ScoreNotesCard key={`${team}:${year}:${group}`} group={group} note={scoreNotes[group]} status={scoreNoteStatus[group]} busy={busy || !!scoreNoteStatus[group]?.loading} generate={refresh=>void generateScoreNotes(group,refresh)}/></div></td>}
                                 <td>
                                   <button
                                     className="icon-button"
@@ -1486,11 +1458,7 @@ function App() {
                               className="text-button"
                               disabled={busy}
                               onClick={() =>
-                                notes(
-                                  "Team Performance",
-                                  boot.questions.map((q) => q.id),
-                                  performanceTeam.team_id,
-                                )
+                                generateScoreNotes("Team Performance", false, performanceTeam.team_id)
                               }
                             >
                               <Sparkles size={13} />
@@ -1950,6 +1918,7 @@ function DotPlot({ data }: { data: ScoreSummary }) {
   });
   return (
     <div className="dotplot" role="region" aria-label="Team performance chart; scroll horizontally for all scores" tabIndex={0}>
+      <p className="dotplot-help">Click a team name to hide or show it in the chart.</p>
       <div className="dotplot-legend" role="group" aria-label="Visible teams">
         {teams.map(t => (
           <button

@@ -147,6 +147,14 @@ def test_five_iqnotes_categories_have_descriptive_task_not_relationship_plan(flo
     assert calls[-1]['instructions']==module.NOTES_SYSTEM
     assert 'ONE included survey item' in calls[-1]['instructions']
     assert context['interpretation_contract']['required_relationship_statement']=='No relationship detection supplied.'
+    # Automatic page visits use refresh=False: persisted output must avoid a
+    # second provider call, while the explicit Refresh control still regenerates.
+    params={'team_id':q['team_id'],'year':q['year'],'questions':questions}
+    again=c.post('/api/ai/score-notes',params=params,json={'refresh':False})
+    assert again.status_code==200 and again.json()['cached'] is True
+    assert len(calls)==1
+    refreshed=c.post('/api/ai/score-notes',params=params,json={'refresh':True})
+    assert refreshed.status_code==200 and len(calls)==2
 
 
 def test_descriptive_guard_rejects_unsupplied_q11_q12_association():

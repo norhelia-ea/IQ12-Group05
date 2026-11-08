@@ -1,11 +1,13 @@
 from functools import lru_cache
 import json
+import os
+import hashlib
 import secrets
 from datetime import datetime, timezone
 from fastapi import FastAPI, HTTPException, Cookie, Depends, Response, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from .config import ROOT, RAG_DIR, allowed_origins, secure_cookies, SESSION_COOKIE, LOCAL_PROFILE
+from .config import ROOT, RAG_DIR, allowed_origins, secure_cookies, SESSION_COOKIE, LOCAL_PROFILE, WILLOWMERE_DIR
 from .data import DataRepository
 from .storage import Store
 from .schemas import SessionInput, StatusInput, FeedbackInput, NoteInput, GrantInput, AIInput, ChatInput, ReportInput
@@ -95,9 +97,18 @@ def progress_payload(analysis,states):
         by_question[q] = {"total":len(subset),"done":len(subset&done),"qualified_findings":analysis["coverage"][q]}
     return {"total":len(ids),"done":len(ids&done),"questions":by_question}
 
+@lru_cache
+def dataset_fingerprints():
+    return {"willowmere":hashlib.sha256((WILLOWMERE_DIR / "synthetic_engagement.csv").read_bytes()).hexdigest(),
+            "benchmark":hashlib.sha256((ROOT / "data_generation/benchmark/outputs/synthetic_engagement.csv").read_bytes()).hexdigest()}
+
 @app.get("/api/health")
 def health():
-    return {"status":"ok","application":"IQ12 2.0","local_profile":LOCAL_PROFILE}
+    from .analytics import QUALIFICATION_POLICY
+    return {"status":"ok","application":"IQ12 2.0","local_profile":LOCAL_PROFILE,
+            "qualification_policy":QUALIFICATION_POLICY.model_dump(),
+            "dataset_sha256":dataset_fingerprints(),
+            "release_commit":os.environ.get("RENDER_GIT_COMMIT", "")}
 
 @app.post("/api/session")
 def select_session(body:SessionInput,response:Response):

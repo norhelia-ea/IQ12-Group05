@@ -30,7 +30,7 @@ test.beforeEach(async({page,baseURL})=>{
     if(['/api/activity','/api/ai/history'].includes(url.pathname))return route.fulfill({json:[]});
     if(url.pathname==='/api/notes')return route.fulfill({json:{notes:[],preserved_feedback:null}});
     if(url.pathname==='/api/ai/details/cached')return route.fulfill({json:{available:false,details:null}});
-    if(['/api/daily-tip','/api/ai/details'].includes(url.pathname))return route.fulfill({status:503,json:{detail:'AI is disabled in frontend-only tests; no provider request made.'}});
+    if(['/api/daily-tip','/api/ai/details','/api/ai/score-notes'].includes(url.pathname))return route.fulfill({status:503,json:{detail:'AI is disabled in frontend-only tests; no provider request made.'}});
     unexpected.push(`${request.method()} ${url.pathname}`);
     return route.abort();
   });

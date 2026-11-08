@@ -106,6 +106,11 @@ for (const viewport of [
       ),
       JSON.stringify(await page.evaluate(()=>[...document.querySelectorAll('body *')].filter(el=>el.getBoundingClientRect().right>innerWidth+1 && !el.closest('.table-scroll,.dotplot')).slice(0,12).map(el=>({tag:el.tagName,css:String(el.className),right:el.getBoundingClientRect().right}))))
     ).toBe(true);
-    expect(requests).toEqual([]);
+    // Score Analysis now intentionally loads its five cached/real categories.
+    // All these requests are intercepted by cachedDetectionFixture above.
+    expect(requests.filter(url=>!url.includes('/api/ai/score-notes?'))).toEqual([]);
+    expect(requests.length).toBeLessThanOrEqual(5);
+    expect(requests.every(url=>new URL(url).searchParams.get('team_id')==='all' &&
+      new URL(url).searchParams.get('year')==='2026')).toBe(true);
   });
 }

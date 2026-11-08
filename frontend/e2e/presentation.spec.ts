@@ -167,7 +167,7 @@ test("v2 logo, rings, hierarchy nodes and high precision inference remain readab
   }
 });
 
-test("all five IQ12 Notes buttons show loading, errors, recovery and real category parameters", async ({
+test("all five IQ12 Notes categories load automatically with errors, recovery and real category parameters", async ({
   page,
 }) => {
   // A preserved older bootstrap label must not break category request membership.
@@ -207,10 +207,6 @@ test("all five IQ12 Notes buttons show loading, errors, recovery and real catego
   const cards = page.locator(".notes-grid > div");
   await expect(cards).toHaveCount(5);
   await expect(cards.nth(2)).toContainText("Individual Contribution");
-  await cards
-    .first()
-    .getByRole("button", { name: "Generate notes", exact: true })
-    .click();
   await expect(cards.first().getByRole("status")).toContainText(
     "Generating notes",
   );
@@ -219,28 +215,17 @@ test("all five IQ12 Notes buttons show loading, errors, recovery and real catego
   await expect(cards.first().getByRole("alert")).toContainText(
     "Offline category generation failure fixture",
   );
-  await cards
-    .first()
-    .getByRole("button", { name: "Retry notes", exact: true })
-    .click();
-  await expect(cards.first()).toContainText("Browser fixture explanation 2.");
+  await expect(cards.last().getByRole("button", {name: "Refresh notes"})).toBeVisible();
+  await cards.first().getByRole("button", {name: "Retry notes", exact: true}).click();
+  await expect(cards.first()).toContainText("Browser fixture explanation 6.");
   await expect(cards.first().getByRole("alert")).toHaveCount(0);
-  for (let i = 1; i < 5; i++) {
-    await cards
-      .nth(i)
-      .getByRole("button", { name: "Generate notes", exact: true })
-      .click();
-    await expect(
-      cards.nth(i).getByRole("button", { name: "Refresh notes" }),
-    ).toBeVisible();
-  }
   expect(requests).toEqual([
-    ["Q00"],
     ["Q00"],
     ["Q01", "Q02"],
     ["Q03", "Q04", "Q05", "Q06"],
     ["Q07", "Q08", "Q09", "Q10"],
     ["Q11", "Q12"],
+    ["Q00"],
   ]);
 });
 

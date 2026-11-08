@@ -3,8 +3,10 @@
 Deployment target: existing **IQ12-Group05**, service
 `srv-dbe9a33ncjis73dft9pg`, branch `main`,
 <https://iq12-group05.onrender.com>. Do not create another service.
-The October 28 update is held pending a persistence decision and secure
-access to the existing service. See [deployment update report](DEPLOYMENT_UPDATE_REPORT.md).
+The user approved continuing with the existing Free service and ephemeral SQLite
+for this academic project, and subsequently authorized matching the active local
+V2 configuration. See [the V2 alignment record](RENDER_V2_ALIGNMENT.md). The earlier
+[October report](DEPLOYMENT_UPDATE_REPORT.md) is historical.
 
 This configuration hosts the compiled React frontend and FastAPI API in one
 Python service. Vite runs only during the build. FastAPI serves `frontend/dist`
@@ -12,8 +14,10 @@ and the existing relative `/api` routes at the same HTTPS origin. No Vite dev
 server or separate frontend service is needed.
 
 This repository includes the deployment configuration and reference assets.
-Publishing this configuration does not authorize a Render deployment; keep
-Auto-Deploy off until deployment is explicitly authorized.
+This V2 update is explicitly authorized for the existing service. Build/start both
+force `IQ12_LOCAL_PROFILE=validated-v2`; no dashboard profile override is needed.
+Use the existing service only, with Auto-Deploy on commit or an explicit manual
+deploy of the approved release. Do not create a replacement service.
 
 ## Dashboard fields
 
@@ -27,9 +31,9 @@ Auto-Deploy off until deployment is explicitly authorized.
 | Root Directory | Leave blank: repository root, not `backend` or `frontend` |
 | Build Command | `bash scripts/render-build.sh` |
 | Start Command | `bash scripts/render-start.sh` |
-| Instance type | Verify existing plan; Free cannot preserve SQLite. Await storage approval before changing or deploying. |
+| Instance type | Existing Free plan accepted for the academic demo; SQLite is ephemeral. |
 | Health Check Path | `/api/health` |
-| Auto-Deploy | Off until an intentional deployment is authorized |
+| Auto-Deploy | On Commit for this authorized update, or manually deploy the approved commit |
 
 The tracked `.python-version` and `.node-version` pin Python `3.11.16` and Node
 `26.9.0`, matching local validation. Render's Python runtime also includes Node
@@ -62,7 +66,7 @@ frontend bundle contains no credential. No `.env` file is required or loaded.
 
 ## Datasets and RAG availability
 
-All eight synthetic CSV files are already versioned. The build and every startup
+The original eight synthetic CSV files and the four approved V2 CSV files are already versioned. The build and every startup
 verify their SHA-256 hashes against `data_generation/MANIFEST.json`; neither
 generates nor edits datasets.
 
@@ -122,7 +126,7 @@ release checks are recorded in [deployment update report](DEPLOYMENT_UPDATE_REPO
 - One FastAPI instance served health, production HTML/JS/CSS, session selection,
   bootstrap, score analysis, detections, and an original reference PDF successfully
   in an isolated offline smoke test. The real local SQLite file was untouched.
-- Eight synthetic checksums and all 185 reference passages/embedding dimensions
+- Original eight synthetic checksums and all 185 reference passages/embedding dimensions
   passed preflight. No Azure requests were made.
 - Loading data and filling all 55 team/year analysis-cache entries peaked at
   about 234 MiB RSS on this Mac. This is a useful local baseline, not a guarantee
@@ -140,3 +144,28 @@ Sources: [Render native runtimes](https://render.com/docs/native-runtimes),
 [Python versions](https://render.com/docs/python-version),
 [Node versions](https://render.com/docs/node-version),
 [Free service limits](https://render.com/docs/free).
+
+
+## Active V2 profile and release verification
+
+Both scripts export `IQ12_LOCAL_PROFILE=validated-v2` before preflight/imports.
+The previous hosted-only rejection was removed following explicit approval;
+statistical functions, constants, identity formats, datasets and corpus are
+unchanged. V2 uses the approved Willowmere candidate, the same benchmark, Welch
+p ≤ .05, Connected strict r > .70 and Unique Fisher BH-FDR q ≤ .05 over all 78
+pairs per team/year. Original remains available for reference, not the hosted
+startup default.
+
+State uses the existing `runtime/local-v2/iq12.sqlite3` path and V2 session cookie
+on each host. Original `runtime/iq12.sqlite3` is never migrated, relabelled, copied
+or deleted by this change. The Mac and Render databases remain independent. Free
+redeployment may discard either hosted file; preserving its pathname does not
+provide persistence or a backup. No local history is uploaded.
+
+Preflight checks all 12 original/benchmark/V2 CSV checksums and the packaged RAG
+index without invoking GWU. `/api/health` exposes the active profile, qualification
+policy, Willowmere/benchmark SHA-256 fingerprints and Render's `RENDER_GIT_COMMIT`.
+No key, session cookie, notes or feedback are exposed. Verify these against the
+release before treating the hosted version as matched. Nursing 2026 must have
+22 progress items; full validated counts are versioned in
+`tests/fixtures/validated_v2_context_counts.csv`.

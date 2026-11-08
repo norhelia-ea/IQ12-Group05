@@ -1,6 +1,8 @@
 /** Offline UI validation only: report generation endpoints use labelled test fixtures. */
 import {test,expect,type Page} from '@playwright/test';
 import {cachedDetectionFixture} from './ai-fixture';
+// Drain in-flight offline callbacks before Playwright closes their request context.
+test.afterEach(async({page})=>{await page.unrouteAll({behavior:'wait'});});
 async function fixture(page:Page){
  await cachedDetectionFixture(page);
  const calls:{scope:URLSearchParams;body:any}[]=[];

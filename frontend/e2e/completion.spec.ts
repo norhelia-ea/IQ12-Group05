@@ -34,7 +34,6 @@ test('Notes span hierarchy rows and expand in normal table flow',async({page})=>
   expect(await cells.evaluateAll(xs=>xs.map(x=>x.getAttribute('rowspan')))).toEqual(['1','2','4','4','2']);
   const card=page.locator('.notes-grid > div').nth(2);
   const before=await card.evaluate(el=>el.closest('tr')!.getBoundingClientRect().height);
-  await card.getByRole('button',{name:'Generate notes',exact:true}).click();
   await expect(card.getByRole('button',{name:'Show more'})).toBeVisible();
   await card.getByRole('button',{name:'Show more'}).click();
   await expect(card).toContainText('Explicit offline browser fixture.');

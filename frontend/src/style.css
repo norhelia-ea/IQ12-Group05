@@ -767,8 +767,9 @@ main {
 .percentile-ring {
   border: 1px solid #b7c5a5;
   border-radius: 50%;
-  width: 66px;
-  height: 66px;
+  width: 88px;
+  height: 88px;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -776,7 +777,12 @@ main {
   font-family: var(--serif);
   margin: 12px 0;
 }
+.percentile-ring .percentile-value {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
 .percentile-ring sup {
+  flex-shrink: 0;
   font-size: 10px;
   margin-top: -8px;
   margin-left: 1px;
@@ -1465,6 +1471,12 @@ td > strong {
 .dotplot {
   max-width: 1100px;
   margin: 15px auto 0;
+}
+.dotplot-help {
+  margin: 0 10px 8px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #4e623f;
 }
 .dotplot-legend {
   display: flex;
@@ -2268,8 +2280,8 @@ td > strong {
     display: none;
   }
   .percentile-ring {
-    width: 54px;
-    height: 54px;
+    width: 76px;
+    height: 76px;
     font-size: 22px;
   }
   .finding-caption {

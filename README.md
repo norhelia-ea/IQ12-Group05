@@ -13,11 +13,12 @@ completion rules remain in effect. Covered Score Differences remain visible
 without creating duplicate progress items.
 
 `./start.sh --original` retains the original dataset and qualification (Connected
-r > .75, raw Fisher p ≤ .05), with separate storage. The Render startup still
-uses that original profile: validated-v2 is deliberately blocked when
-`RENDER=true`. This GitHub update does **not** activate V2 on Render. A separately
-approved deployment change and verification are required to match the current
-local profile on the existing hosted service.
+r > .75, raw Fisher p ≤ .05), with separate storage for reference. The approved
+Render build/start scripts now explicitly select **validated-v2**, matching normal
+local startup. This does not migrate Original history into V2 or upload the Mac's
+SQLite. See [the local/Render alignment record](docs/RENDER_V2_ALIGNMENT.md) for
+release checks and the distinction between prepared configuration and verified
+hosted deployment.
 
 Local V2 state lives in ignored `runtime/local-v2/`; original state lives in
 ignored `runtime/`. SQLite, Saved Notes, chat and completion history are never
@@ -144,8 +145,11 @@ it and regenerates using all current notes; exact historical snapshot restoratio
 requires no provider request. Addressed status remains independent of notes/chat.
 History stays in `runtime/local-v2/iq12.sqlite3` by default (`runtime/iq12.sqlite3` for `--original`). Restart the backend after code updates.
 
-Score Analysis initially selects All teams for the coordinator; explicit team
-links retain their scope. Lookback chooses an earlier comparison wave. Hover,
+Score Analysis automatically loads all five IQ12 Notes categories when opened
+and when team/year filters change. Requests are sequential, reuse the backend's
+persistent cache, and retain explicit Refresh/Retry controls. See
+[automatic notes](docs/AUTOMATIC_SCORE_ANALYSIS_NOTES.md). The initial selection
+is All teams for the coordinator; explicit team links retain their scope. Lookback chooses an earlier comparison wave. Hover,
 focus or click calculation-help icons, expand Notes inside each hierarchy group,
 and inspect relationship history from a selected relationship. The former sidebar Coverage Report button is removed; backend coverage evidence remains available. Internal sensitivity diagnostics do not change active qualification.
 

@@ -1,0 +1,56 @@
+team,team_id,year,raw_score_difference,displayed_score_difference,raw_unique_relationship,displayed_unique_relationship,raw_connected_strength,raw_connected_strength_pairs,raw_connected_strength_trios,displayed_connected_strength,displayed_connected_strength_pairs,displayed_connected_strength_trios,raw_connected_weakness,raw_connected_weakness_pairs,raw_connected_weakness_trios,displayed_connected_weakness,displayed_connected_weakness_pairs,displayed_connected_weakness_trios,raw_total,retained_total,two_node_detections,three_node_detections,distinct_progress_items,zero_relationship_questions
+Nursing,WH-O01-T01,2022,10,10,29,21,7,5,2,2,0,2,3,3,0,3,3,0,49,36,24,2,26,0
+Nursing,WH-O01-T01,2023,8,8,29,22,10,6,4,4,0,4,2,2,0,2,2,0,49,36,24,4,28,0
+Nursing,WH-O01-T01,2024,10,10,27,19,10,6,4,4,0,4,2,2,0,2,2,0,49,35,21,4,25,0
+Nursing,WH-O01-T01,2025,11,11,26,17,10,6,4,4,0,4,3,3,0,3,3,0,50,35,20,4,24,0
+Nursing,WH-O01-T01,2026,12,12,25,19,7,5,2,2,0,2,1,1,0,1,1,0,45,34,20,2,22,0
+Emergency Services,WH-O01-T02,2022,7,7,26,25,1,1,0,1,1,0,0,0,0,0,0,0,34,33,26,0,26,0
+Emergency Services,WH-O01-T02,2023,7,7,16,15,1,1,0,1,1,0,3,3,0,3,3,0,27,26,19,0,19,2
+Emergency Services,WH-O01-T02,2024,8,8,16,16,0,0,0,0,0,0,1,1,0,1,1,0,25,25,17,0,17,0
+Emergency Services,WH-O01-T02,2025,10,10,13,12,0,0,0,0,0,0,2,2,0,2,2,0,25,24,14,0,16,3
+Emergency Services,WH-O01-T02,2026,7,7,7,6,1,1,0,1,1,0,0,0,0,0,0,0,15,14,7,0,11,6
+Clinical Operations,WH-O01-T03,2022,9,9,16,13,0,0,0,0,0,0,4,3,1,1,0,1,29,23,13,1,14,1
+Clinical Operations,WH-O01-T03,2023,7,7,31,30,1,1,0,1,1,0,0,0,0,0,0,0,39,38,31,0,31,0
+Clinical Operations,WH-O01-T03,2024,10,10,27,25,1,1,0,1,1,0,1,1,0,1,1,0,39,37,27,0,27,0
+Clinical Operations,WH-O01-T03,2025,7,7,26,26,0,0,0,0,0,0,0,0,0,0,0,0,33,33,26,0,26,0
+Clinical Operations,WH-O01-T03,2026,8,8,27,26,0,0,0,0,0,0,1,1,0,1,1,0,36,35,27,0,27,0
+Pharmacy,WH-O01-T04,2022,5,5,13,13,0,0,0,0,0,0,0,0,0,0,0,0,18,18,13,0,13,3
+Pharmacy,WH-O01-T04,2023,6,6,2,2,0,0,0,0,0,0,0,0,0,0,0,0,8,8,2,0,6,9
+Pharmacy,WH-O01-T04,2024,6,6,2,2,0,0,0,0,0,0,0,0,0,0,0,0,8,8,2,0,7,10
+Pharmacy,WH-O01-T04,2025,8,8,3,3,1,1,0,1,1,0,0,0,0,0,0,0,12,12,4,0,8,7
+Pharmacy,WH-O01-T04,2026,6,6,4,4,0,0,0,0,0,0,0,0,0,0,0,0,10,10,4,0,6,7
+Laboratory,WH-O01-T05,2022,6,6,13,13,0,0,0,0,0,0,3,3,0,3,3,0,22,22,16,0,16,2
+Laboratory,WH-O01-T05,2023,6,6,1,1,0,0,0,0,0,0,2,2,0,2,2,0,9,9,3,0,6,8
+Laboratory,WH-O01-T05,2024,8,8,4,4,1,1,0,1,1,0,0,0,0,0,0,0,13,13,5,0,8,6
+Laboratory,WH-O01-T05,2025,7,7,16,16,0,0,0,0,0,0,0,0,0,0,0,0,23,23,16,0,16,0
+Laboratory,WH-O01-T05,2026,8,8,1,1,1,1,0,1,1,0,1,1,0,1,1,0,11,11,3,0,7,9
+Diagnostic Imaging,WH-O01-T06,2022,7,7,10,9,7,5,2,2,0,2,0,0,0,0,0,0,24,18,9,2,13,2
+Diagnostic Imaging,WH-O01-T06,2023,3,3,0,0,1,1,0,1,1,0,0,0,0,0,0,0,4,4,1,0,2,11
+Diagnostic Imaging,WH-O01-T06,2024,6,6,2,2,1,1,0,1,1,0,1,1,0,1,1,0,10,10,4,0,6,7
+Diagnostic Imaging,WH-O01-T06,2025,5,5,2,2,0,0,0,0,0,0,0,0,0,0,0,0,7,7,2,0,7,10
+Diagnostic Imaging,WH-O01-T06,2026,7,7,3,3,1,1,0,1,1,0,0,0,0,0,0,0,11,11,4,0,9,8
+Administration,WH-O01-T07,2022,6,6,3,3,2,2,0,2,2,0,0,0,0,0,0,0,11,11,5,0,6,6
+Administration,WH-O01-T07,2023,6,6,0,0,2,2,0,2,2,0,0,0,0,0,0,0,8,8,2,0,5,10
+Administration,WH-O01-T07,2024,7,7,13,13,2,2,0,2,2,0,0,0,0,0,0,0,22,22,15,0,15,1
+Administration,WH-O01-T07,2025,6,6,0,0,1,1,0,1,1,0,0,0,0,0,0,0,7,7,1,0,5,11
+Administration,WH-O01-T07,2026,4,4,4,4,0,0,0,0,0,0,0,0,0,0,0,0,8,8,4,0,6,7
+Finance,WH-O01-T08,2022,7,7,10,8,4,3,1,1,0,1,5,4,1,2,1,1,26,18,9,2,11,4
+Finance,WH-O01-T08,2023,7,7,46,40,4,3,1,1,0,1,4,3,1,1,0,1,61,49,40,2,43,2
+Finance,WH-O01-T08,2024,9,9,24,13,3,3,0,3,3,0,20,10,10,10,0,10,56,35,16,10,26,2
+Finance,WH-O01-T08,2025,8,8,23,19,5,4,1,2,1,1,5,4,1,2,1,1,41,31,21,2,23,1
+Finance,WH-O01-T08,2026,7,7,39,34,2,2,0,2,2,0,7,5,2,2,0,2,55,45,36,2,38,1
+Human Resources,WH-O01-T09,2022,4,4,3,3,1,1,0,1,1,0,0,0,0,0,0,0,8,8,4,0,6,9
+Human Resources,WH-O01-T09,2023,3,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,3,0,0,3,13
+Human Resources,WH-O01-T09,2024,4,4,5,5,1,1,0,1,1,0,0,0,0,0,0,0,10,10,6,0,7,5
+Human Resources,WH-O01-T09,2025,3,3,9,9,1,1,0,1,1,0,0,0,0,0,0,0,13,13,10,0,10,3
+Human Resources,WH-O01-T09,2026,4,4,6,6,1,1,0,1,1,0,0,0,0,0,0,0,11,11,7,0,8,4
+Information Technology,WH-O01-T10,2022,9,9,6,4,2,2,0,2,2,0,4,3,1,1,0,1,21,16,6,1,7,4
+Information Technology,WH-O01-T10,2023,7,7,4,3,1,1,0,1,1,0,2,2,0,2,2,0,14,13,6,0,7,6
+Information Technology,WH-O01-T10,2024,8,8,1,1,1,1,0,1,1,0,1,1,0,1,1,0,11,11,3,0,7,9
+Information Technology,WH-O01-T10,2025,6,6,2,2,1,1,0,1,1,0,0,0,0,0,0,0,9,9,3,0,6,8
+Information Technology,WH-O01-T10,2026,9,9,0,0,2,2,0,2,2,0,2,2,0,2,2,0,13,13,4,0,7,7
+Facilities and Operations,WH-O01-T11,2022,6,6,6,5,1,1,0,1,1,0,5,4,1,2,1,1,18,14,7,1,8,5
+Facilities and Operations,WH-O01-T11,2023,5,5,4,4,0,0,0,0,0,0,4,3,1,1,0,1,13,10,4,1,6,7
+Facilities and Operations,WH-O01-T11,2024,6,6,15,15,0,0,0,0,0,0,3,3,0,3,3,0,24,24,18,0,19,3
+Facilities and Operations,WH-O01-T11,2025,8,8,12,8,1,1,0,1,1,0,16,9,7,7,0,7,37,24,9,7,17,5
+Facilities and Operations,WH-O01-T11,2026,8,8,22,18,0,0,0,0,0,0,19,11,8,8,0,8,49,34,18,8,27,2

@@ -50,7 +50,6 @@ test('IQNotes are compact initially, expand independently in table flow, and sho
  test.skip(baseline);
  await page.getByRole('button',{name:'Score Analysis',exact:true}).click();
  const cards=page.locator('.score-note-card');await expect(cards).toHaveCount(5);
- for(const card of [cards.nth(0),cards.nth(2)])await card.getByRole('button',{name:'Generate notes',exact:true}).click();
  const first=cards.nth(0),other=cards.nth(2);
  await expect(first.getByRole('button',{name:'Show more'})).toHaveAttribute('aria-expanded','false');
  await expect(first.locator('.score-note-preview')).toContainText('…');
@@ -127,7 +126,7 @@ test('200 percent text resizing retains controls, expanded notes, and readable r
  await expect(page.locator('.network .edge-value').first()).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  await page.getByRole('button',{name:'Score Analysis',exact:true}).click();
- const card=page.locator('.score-note-card').first();await card.getByRole('button',{name:'Generate notes',exact:true}).click();
+ const card=page.locator('.score-note-card').first();
  await card.getByRole('button',{name:'Show more'}).click();
  expect(await card.locator('.score-note-text').evaluate(el=>el.scrollHeight<=el.clientHeight+1)).toBe(true);
  await page.setViewportSize({width:320,height:1000});
