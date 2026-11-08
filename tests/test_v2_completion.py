@@ -90,7 +90,7 @@ def test_score_notes_include_all_feedback_and_scoped_user_chat_without_reclassif
 def test_new_prose_uses_names_and_one_decimal_without_rewriting_facts():
     item={'team_id':'WH-O01-T01','team_name':'Nursing'}
     text=ordinary_text('WH-O01-T01: mean 4.056, r .719, gap -0.004; Q01 and Q12.',item)
-    assert text=='Nursing: mean 4.1, r 0.7, gap 0.0; Q01 and Q12.'
+    assert text=='Nursing: mean 4.1, r 0.72, gap 0.0; Q01 and Q12.'
     assert ordinary_text('Overall and all teams.',{'team_id':'all','team_name':'All teams'})=='Overall and all teams.'
 
 
@@ -137,7 +137,7 @@ def test_details_inline_reference_is_readable_and_citation_is_retained(flow,monk
     payload={'what_it_means':'A supplied exploratory score finding.',
         'why_it_matters':'Context for the question (15741aab62a1-p2-c0).',
         'potential_impact':'A conversation may help clarify employee experiences.',
-        'questions':['What do you notice?','Which experience stands out to you?','What would you like to discuss?'],
+        'questions':['What do you notice?','When is your experience different?','What would you like to discuss?'],
         'source_ids':[source['id']]}
     monkeypatch.setattr('iq12.ai.service.azure_client',lambda:SimpleNamespace(responses=SimpleNamespace(create=lambda **kw:SimpleNamespace(status='completed',output_text=json.dumps(payload))),close=lambda:None))
     out=generate(c,q).json()
@@ -210,7 +210,8 @@ def test_q00_prefers_its_actual_measurement_source_over_broad_outcome_research(f
     monkeypatch.setattr(service.retriever,'retrieve',lambda *a:[direct,broad,bibliography])
     assert generate(c,q).status_code==200
     context=json.loads(calls[-1]['input'].split('\nReturn ')[0])
-    assert context['sources']==[direct]
+    assert direct in context['sources'] and bibliography not in context['sources']
+    # General guidance is no longer discarded just because a Q00 definition exists.
     assert 'do not infer Q00-specific' in context['research_scope']
 
 
@@ -224,9 +225,10 @@ def test_overlapping_trio_question_plan_explores_distinct_combination(flow):
     other=next(i for i in inventory if i['type']=='Connected Weakness' and i['questions']==['Q04','Q05','Q08'])
     store.save_snapshot_generation('test-overlap',first,{'snapshot_id':str(uuid4()),'questions':['Shared praise and care question?']},[],V2_POLICY_VERSION,NOTES_PROMPT_VERSION,service.retriever.fingerprint)
     context,_=service.context(other,'')
-    themes=[set(plan['required_themes']) for plan in context['question_plan']]
-    assert len(themes)==3 and all('Q08' in group for group in themes)
-    assert {'Q04','Q05'} not in themes and set.union(*themes)==set(other['questions'])
+    assert [p['purpose'] for p in context['question_plan']]==['experience','variation','priority']
+    assert set(context['eligible_themes'])==set(other['questions'])
+    assert context['related_suggestions'][0]['questions']==['Shared praise and care question?']
+    assert 'distinguish' in context['question_focus']
     assert not calls
 
 

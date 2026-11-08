@@ -1,0 +1,9 @@
+{
+  "python": "3.11.16",
+  "numpy": "2.4.6",
+  "pandas": "2.3.3",
+  "scipy": "1.17.1",
+  "rng_api": "numpy.random.default_rng",
+  "bit_generator": "PCG64",
+  "note": "No random values drawn to inspect engine metadata."
+}

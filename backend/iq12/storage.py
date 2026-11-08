@@ -6,13 +6,17 @@ from pathlib import Path
 from uuid import uuid4
 from contextlib import contextmanager
 from datetime import datetime, timezone
-from .config import RUNTIME
+from .config import RUNTIME, ORIGINAL_RUNTIME, LOCAL_V2
 
 
 class Store:
     def __init__(self, path=None):
-        RUNTIME.mkdir(exist_ok=True)
+        if LOCAL_V2 and RUNTIME.is_symlink():
+            raise ValueError("Local V2 runtime cannot be a symlink to another profile")
+        RUNTIME.mkdir(parents=True,exist_ok=True)
         self.path = Path(path or RUNTIME / "iq12.sqlite3")
+        if LOCAL_V2 and (self.path.resolve()==(ORIGINAL_RUNTIME/"iq12.sqlite3").resolve() or not self.path.resolve().is_relative_to(RUNTIME.resolve())):
+            raise ValueError("Local V2 state must remain in its separate runtime directory")
         self._backup_before_v2()
         with self.db() as db:
             db.executescript('''
@@ -23,6 +27,7 @@ class Store:
             CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY, team_id TEXT, year INTEGER, finding_id TEXT, role TEXT, content TEXT, created_at TEXT);
             CREATE TABLE IF NOT EXISTS message_citations (message_id INTEGER PRIMARY KEY REFERENCES messages(id), payload TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, profile TEXT, created_at TEXT);
+            CREATE TABLE IF NOT EXISTS daily_tips (day TEXT PRIMARY KEY, status TEXT NOT NULL, owner TEXT, payload TEXT, error TEXT, retry_at TEXT, updated_at TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS progress_v2 (finding_id TEXT PRIMARY KEY, team_id TEXT, year INTEGER, addressed INTEGER, updated_at TEXT, updated_by TEXT);
             CREATE TABLE IF NOT EXISTS feedback_v2 (finding_id TEXT PRIMARY KEY, team_id TEXT, year INTEGER, feedback TEXT, updated_at TEXT, updated_by TEXT);
             CREATE TABLE IF NOT EXISTS events_v2 (id INTEGER PRIMARY KEY, finding_id TEXT, team_id TEXT, year INTEGER, kind TEXT, addressed INTEGER, feedback TEXT, actor TEXT, created_at TEXT);
@@ -173,6 +178,8 @@ class Store:
 
     @contextmanager
     def db(self):
+        if LOCAL_V2 and (RUNTIME.is_symlink() or not self.path.resolve().is_relative_to(RUNTIME.resolve())):
+            raise ValueError("Local V2 cannot access another profile's database")
         db = sqlite3.connect(self.path)
         db.row_factory = sqlite3.Row
         try:

@@ -131,7 +131,7 @@ test("all-team scores, score heatmap and team details stay usable", async ({
   await expect(page.locator(".team-performance-details")).toBeVisible();
   await expect(page.locator(".error-banner")).toHaveCount(0);
   await page.getByRole("button", { name: "Home", exact: true }).click();
-  await page.getByRole("button", { name: "Heatmap", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Team scores", exact: true })).toHaveCount(0);
   await expect(page.locator(".team-score-heatmap")).toBeVisible();
   await expect(page.locator(".error-banner")).toHaveCount(0);
 });

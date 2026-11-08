@@ -1,10 +1,13 @@
 from openai import AzureOpenAI
+import os
 from .credentials import CredentialAccessError, credential
 
 class AIUnavailable(Exception):
     """Public-safe AI failure. Never includes provider bodies or headers."""
 
 def azure_client():
+    if os.environ.get("IQ12_DISABLE_LIVE_AI")=="1":
+        raise AIUnavailable("Live GWU requests are disabled for this local validation session. No mock response was generated.")
     try:
         key = credential()
     except CredentialAccessError as exc:

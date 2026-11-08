@@ -1,0 +1,263 @@
+{
+  "candidate": "varied_correlations_v3",
+  "active": false,
+  "config": {
+    "seed": 20261107,
+    "factors": 3,
+    "shared_variance_low": 0.45,
+    "shared_variance_high": 0.95,
+    "shared_variance_beta": 0.75,
+    "general_share_low": 0.3,
+    "general_share_high": 0.8,
+    "general_share_beta": 1.2,
+    "contextual_angle_limit": 0.8,
+    "team_loading_sd": 0.045,
+    "annual_loading_sd": 0.02,
+    "loading_ar": 0.65,
+    "shared_variance_cap": 0.94,
+    "persistent_employee_weight": 0.8,
+    "annual_employee_ar": 0.45,
+    "persistent_item_weight": 0.3,
+    "team_scale_log_sd": 0.12,
+    "item_scale_log_sd": 0.06,
+    "location": 0.3,
+    "question_location_sd": 0.2,
+    "team_location_sd": 0.22,
+    "team_question_location_sd": 0.16,
+    "annual_trend": 0.015,
+    "team_trend_sd": 0.025,
+    "question_trend_sd": 0.015,
+    "team_time_ar": 0.6,
+    "team_time_innovation_sd": 0.07,
+    "question_time_innovation_sd": 0.04,
+    "cutpoints": [
+      -1.25,
+      -0.4,
+      0.4,
+      1.25
+    ]
+  },
+  "method": "fresh three-factor longitudinal Gaussian ordinal model with fixed cutpoints",
+  "old_answers_used": false,
+  "old_marginals_used": false,
+  "benchmark_used_for_generation": false,
+  "hierarchy_used_for_loadings": false,
+  "seed_search": false,
+  "model_adjustments": [],
+  "newly_generated_response_cells": 65000,
+  "rng_streams": {
+    "global": 10,
+    "team_parameters": 20,
+    "persistent_employees": 30,
+    "annual": 40
+  },
+  "roster_sha256": "14931867bf6724f6a3b01e009d09417baef19acd1271a7478715d42da3c101e0",
+  "sha256": {
+    "teams.csv": "12aa727155d7c9e5cfdc3fde0567be6e3843840210f86e8fbac0fa7ebce9359d",
+    "organizations.csv": "bcf9c4013a02c9ddd8366b8bdeef19ceffda5d355d2f88780aa97f960dc0b648",
+    "synthetic_engagement.csv": "740563ddae11f13879f4559801d5f2960c1e883394c3359c0a880e2b35659c15",
+    "questions.csv": "5d88aa7b2d258f36294c9de221ff0ff0f4656c8d0a1cbcc8b4f6c29f1c4f28bc"
+  },
+  "software": {
+    "numpy": "2.4.6",
+    "pandas": "2.3.3"
+  },
+  "validation": {
+    "kind": "willowmere",
+    "seed": 20261107,
+    "organizations": 1,
+    "teams": 11,
+    "employees": 1000,
+    "rows": 5000,
+    "organization_sizes": {
+      "WH-O01": 1000
+    },
+    "category_counts": {
+      "Q00": {
+        "1": 107,
+        "2": 505,
+        "3": 1279,
+        "4": 1693,
+        "5": 1416
+      },
+      "Q01": {
+        "1": 202,
+        "2": 726,
+        "3": 1496,
+        "4": 1578,
+        "5": 998
+      },
+      "Q02": {
+        "1": 378,
+        "2": 986,
+        "3": 1487,
+        "4": 1379,
+        "5": 770
+      },
+      "Q03": {
+        "1": 188,
+        "2": 628,
+        "3": 1362,
+        "4": 1535,
+        "5": 1287
+      },
+      "Q04": {
+        "1": 613,
+        "2": 1386,
+        "3": 1629,
+        "4": 1039,
+        "5": 333
+      },
+      "Q05": {
+        "1": 315,
+        "2": 935,
+        "3": 1586,
+        "4": 1384,
+        "5": 780
+      },
+      "Q06": {
+        "1": 335,
+        "2": 1084,
+        "3": 1713,
+        "4": 1341,
+        "5": 527
+      },
+      "Q07": {
+        "1": 146,
+        "2": 587,
+        "3": 1331,
+        "4": 1607,
+        "5": 1329
+      },
+      "Q08": {
+        "1": 582,
+        "2": 1236,
+        "3": 1528,
+        "4": 1151,
+        "5": 503
+      },
+      "Q09": {
+        "1": 194,
+        "2": 861,
+        "3": 1704,
+        "4": 1552,
+        "5": 689
+      },
+      "Q10": {
+        "1": 356,
+        "2": 905,
+        "3": 1431,
+        "4": 1378,
+        "5": 930
+      },
+      "Q11": {
+        "1": 522,
+        "2": 1035,
+        "3": 1426,
+        "4": 1288,
+        "5": 729
+      },
+      "Q12": {
+        "1": 210,
+        "2": 830,
+        "3": 1594,
+        "4": 1552,
+        "5": 814
+      }
+    },
+    "annual_means": {
+      "Q00": {
+        "2022": 3.637,
+        "2023": 3.709,
+        "2024": 3.768,
+        "2025": 3.831,
+        "2026": 3.861
+      },
+      "Q01": {
+        "2022": 3.52,
+        "2023": 3.47,
+        "2024": 3.514,
+        "2025": 3.482,
+        "2026": 3.458
+      },
+      "Q02": {
+        "2022": 3.14,
+        "2023": 3.179,
+        "2024": 3.233,
+        "2025": 3.294,
+        "2026": 3.331
+      },
+      "Q03": {
+        "2022": 3.503,
+        "2023": 3.562,
+        "2024": 3.626,
+        "2025": 3.7,
+        "2026": 3.714
+      },
+      "Q04": {
+        "2022": 2.791,
+        "2023": 2.801,
+        "2024": 2.799,
+        "2025": 2.838,
+        "2026": 2.864
+      },
+      "Q05": {
+        "2022": 3.254,
+        "2023": 3.27,
+        "2024": 3.267,
+        "2025": 3.272,
+        "2026": 3.316
+      },
+      "Q06": {
+        "2022": 3.051,
+        "2023": 3.134,
+        "2024": 3.14,
+        "2025": 3.143,
+        "2026": 3.173
+      },
+      "Q07": {
+        "2022": 3.572,
+        "2023": 3.621,
+        "2024": 3.672,
+        "2025": 3.742,
+        "2026": 3.779
+      },
+      "Q08": {
+        "2022": 2.912,
+        "2023": 2.879,
+        "2024": 2.94,
+        "2025": 3.015,
+        "2026": 3.011
+      },
+      "Q09": {
+        "2022": 3.326,
+        "2023": 3.316,
+        "2024": 3.324,
+        "2025": 3.345,
+        "2026": 3.37
+      },
+      "Q10": {
+        "2022": 3.329,
+        "2023": 3.25,
+        "2024": 3.316,
+        "2025": 3.366,
+        "2026": 3.36
+      },
+      "Q11": {
+        "2022": 3.152,
+        "2023": 3.145,
+        "2024": 3.143,
+        "2025": 3.106,
+        "2026": 3.121
+      },
+      "Q12": {
+        "2022": 3.347,
+        "2023": 3.343,
+        "2024": 3.403,
+        "2025": 3.472,
+        "2026": 3.365
+      }
+    },
+    "validation": "passed"
+  }
+}

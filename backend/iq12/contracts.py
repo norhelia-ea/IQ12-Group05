@@ -8,12 +8,13 @@ from typing import Literal, Self
 from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, computed_field, field_validator, model_validator
+from .config import LOCAL_V2
 
 DetectionType = Literal[
     "Score Difference", "Connected Strength", "Connected Weakness", "Unique Relationship"
 ]
 IDENTITY_FORMAT_VERSION = "1"
-V2_POLICY_VERSION = "iq12-v2"
+V2_POLICY_VERSION = "iq12-local-v2-bh05-r070-1" if LOCAL_V2 else "iq12-v2"
 
 
 class FrozenContract(BaseModel):
@@ -62,11 +63,27 @@ def detection_id(team_id, year, kind, questions) -> str:
 
 class V2QualificationPolicy(FrozenContract):
     """Approved statistical policy, active from Phase 2."""
-    version: Literal["iq12-v2"] = V2_POLICY_VERSION
+    version: Literal["iq12-v2"] = "iq12-v2"
     alpha: Literal[0.05] = 0.05
     connected_r_min_exclusive: Literal[0.75] = 0.75
     connected_requires_every_item_welch: Literal[True] = True
     automatic_alpha_relaxation: Literal[False] = False
+
+
+class LocalV2QualificationPolicy(FrozenContract):
+    """Explicitly approved local configuration; never the hosted default."""
+    version: Literal["iq12-local-v2-bh05-r070-1"] = "iq12-local-v2-bh05-r070-1"
+    alpha: Literal[0.05] = 0.05
+    connected_r_min_exclusive: Literal[0.70] = 0.70
+    connected_requires_every_item_welch: Literal[True] = True
+    automatic_alpha_relaxation: Literal[False] = False
+    unique_adjustment: Literal["BH"] = "BH"
+    unique_q: Literal[0.05] = 0.05
+    bh_family_size: Literal[78] = 78
+
+
+def active_qualification_policy():
+    return LocalV2QualificationPolicy() if LOCAL_V2 else V2QualificationPolicy()
 
 
 class DetectionPresentationContract(FrozenContract):

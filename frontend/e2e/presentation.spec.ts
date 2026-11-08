@@ -47,7 +47,7 @@ test("Home heatmap shows actual 11 by 13 means and updates for the selected year
 }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Home", exact: true }).click();
-  await page.getByRole("button", { name: "Heatmap", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Team scores", exact: true })).toHaveCount(0);
   const table = page.locator(".team-score-heatmap");
   await expect(
     page.getByRole("heading", { name: "Team Engagement Score Heatmap" }),
@@ -147,13 +147,13 @@ test("v2 logo, rings, hierarchy nodes and high precision inference remain readab
   const chart = page.locator(".network");
   await expect(chart).toBeVisible();
   expect(await chart.locator(".edge-value").allTextContents()).toEqual(
-    expect.arrayContaining([expect.stringMatching(/r = -?\d\.\d$/)]),
+    expect.arrayContaining([expect.stringMatching(/r = -?\d\.\d{2}$/)]),
   );
   const label = await chart.getAttribute("aria-label");
   const item = analysis.inventory.find(
     (i: any) => label === `${i.type}: ${i.questions.join(", ")}`,
   );
-  await expect(chart.locator('g > circle[r="39"]')).toHaveCount(
+  await expect(chart.locator('.relationship-node')).toHaveCount(
     item.questions.length,
   );
   const metadata = await (await page.request.get("/api/bootstrap")).json();
@@ -162,7 +162,7 @@ test("v2 logo, rings, hierarchy nodes and high precision inference remain readab
       (q: any) => q.id === item.questions[index],
     );
     await expect(
-      chart.locator('g > circle[r="39"]').nth(index),
+      chart.locator('.relationship-node').nth(index),
     ).toHaveAttribute("fill", hierarchyPalette(q.hierarchy).fill);
   }
 });
@@ -270,7 +270,7 @@ test("team managers see only their authorized row in the Home score heatmap", as
     page.getByRole("heading", { name: "Exploring Q00" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Home", exact: true }).click();
-  await page.getByRole("button", { name: "Heatmap", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Team scores", exact: true })).toHaveCount(0);
   const table = page.locator(".team-score-heatmap");
   await expect(table.locator("tbody tr")).toHaveCount(1);
   await expect(table.locator("tbody tr th")).toHaveText("Emergency Services");

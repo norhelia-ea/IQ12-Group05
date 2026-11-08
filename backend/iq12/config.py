@@ -3,9 +3,18 @@ import os
 from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[2]
-RUNTIME = ROOT / "runtime"
+LOCAL_PROFILE = os.environ.get("IQ12_LOCAL_PROFILE", "original")
+if LOCAL_PROFILE not in {"original", "validated-v2"}:
+    raise ValueError("Unknown IQ12 local profile")
+if LOCAL_PROFILE == "validated-v2" and os.environ.get("RENDER") == "true":
+    raise ValueError("The validated V2 profile is authorized for local use only")
+LOCAL_V2 = LOCAL_PROFILE == "validated-v2"
+ORIGINAL_RUNTIME = ROOT / "runtime"
+RUNTIME = ORIGINAL_RUNTIME / "local-v2" if LOCAL_V2 else ORIGINAL_RUNTIME
+WILLOWMERE_DIR = ROOT / "data_generation/willowmere" / ("candidates/varied_correlations_v2/outputs" if LOCAL_V2 else "outputs")
+SESSION_COOKIE = "iq12_v2_local_session" if LOCAL_V2 else "iq12_session"
 # Deployment reference assets are separate from mutable sessions/conversations.
-RAG_DIR = Path(os.environ.get("IQ12_RAG_DIR", str(RUNTIME)))
+RAG_DIR = Path(os.environ.get("IQ12_RAG_DIR", str(ORIGINAL_RUNTIME)))
 
 def allowed_origins():
     origins = {"http://127.0.0.1:8000", "http://localhost:8000", "http://127.0.0.1:5173", "http://localhost:5173"}

@@ -33,7 +33,7 @@ def flow(client,monkeypatch):
             raise RuntimeError('Offline provider failure fixture')
         output={'what_it_means':f'Explanation version {len(calls)}.','why_it_matters':'Ask about different team experiences.',
                 'potential_impact':'Further conversation may clarify the context.',
-                'questions':[f'Question {len(calls)}-{i}?' for i in range(3)],'source_ids':[source['id']]}
+                'questions':[f'What recent experience {len(calls)} stands out to you?', f'When is your experience {len(calls)} different?', f'What would you want your manager to understand about priority {len(calls)}?'],'source_ids':[source['id']]}
         return SimpleNamespace(status='completed',output_text=json.dumps(output))
     monkeypatch.setattr(module,'azure_client',lambda:SimpleNamespace(responses=SimpleNamespace(create=create),close=lambda:None))
     return client,query,main.store(),service,calls,control

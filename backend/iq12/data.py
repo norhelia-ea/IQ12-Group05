@@ -1,7 +1,7 @@
 from functools import lru_cache
 import pandas as pd
 import numpy as np
-from .config import ROOT, QUESTIONS, WORDING, SHORT, HIERARCHY
+from .config import ROOT, QUESTIONS, WORDING, SHORT, HIERARCHY, WILLOWMERE_DIR
 from .analytics import analyze, percentile, correlation_matrix
 
 
@@ -9,7 +9,7 @@ class DataRepository:
     def __init__(self):
         self.tables = {}
         for kind in ["willowmere", "benchmark"]:
-            folder = ROOT / "data_generation" / kind / "outputs"
+            folder = WILLOWMERE_DIR if kind == "willowmere" else ROOT / "data_generation" / kind / "outputs"
             tables = {name: pd.read_csv(folder / f"{name}.csv") for name in ["organizations", "teams", "questions", "synthetic_engagement"]}
             from data_generation.generator import validate
             validate(tables, kind)

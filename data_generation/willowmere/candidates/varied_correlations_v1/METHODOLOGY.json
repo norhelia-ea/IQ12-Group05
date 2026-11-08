@@ -1,0 +1,37 @@
+{
+  "candidate": "varied_correlations_v1",
+  "active": false,
+  "config": {
+    "seed": 20261106,
+    "general_loading_low": 0.62,
+    "general_loading_high": 0.99,
+    "loading_beta_shape": 0.9,
+    "team_loading_sd": 0.025,
+    "annual_loading_innovation_sd": 0.025,
+    "annual_loading_persistence": 0.6,
+    "secondary_fraction_max": 0.55,
+    "employee_factor_persistence": 0.82,
+    "employee_item_persistence": 0.45
+  },
+  "method": "ordinal Gaussian copula with exact baseline team/year/question category counts",
+  "seed_selection": "Fixed once before analysis; no detector-driven parameter or seed search",
+  "q00": "Separate latent item with its own residual; excluded from engagement composite as in the application",
+  "benchmark_used_for_generation": false,
+  "hierarchy_used_for_loadings": false,
+  "baseline_sha256": {
+    "organizations": "bcf9c4013a02c9ddd8366b8bdeef19ceffda5d355d2f88780aa97f960dc0b648",
+    "teams": "12aa727155d7c9e5cfdc3fde0567be6e3843840210f86e8fbac0fa7ebce9359d",
+    "questions": "5d88aa7b2d258f36294c9de221ff0ff0f4656c8d0a1cbcc8b4f6c29f1c4f28bc",
+    "synthetic_engagement": "e5bda07f1a710e5cc01f217cad4d233c32daf7c6e70724e0f0751d01517fc02c"
+  },
+  "candidate_sha256": {
+    "organizations": "bcf9c4013a02c9ddd8366b8bdeef19ceffda5d355d2f88780aa97f960dc0b648",
+    "teams": "12aa727155d7c9e5cfdc3fde0567be6e3843840210f86e8fbac0fa7ebce9359d",
+    "questions": "5d88aa7b2d258f36294c9de221ff0ff0f4656c8d0a1cbcc8b4f6c29f1c4f28bc",
+    "synthetic_engagement": "09bf9792fcb8704ca8cd4f7dcf03806b959ad22f62801d9c1908d16649e2ea1a"
+  },
+  "software": {
+    "numpy": "2.4.6",
+    "pandas": "2.3.3"
+  }
+}

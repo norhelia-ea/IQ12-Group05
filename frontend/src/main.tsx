@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState, useId } from "react";
 import { createRoot } from "react-dom/client";
+import { createPortal } from "react-dom";
 import {
   Activity,
   ArrowLeft,
@@ -20,7 +21,9 @@ import {
   Settings2,
   ShieldCheck,
   Sparkles,
-  Users,
+  UsersRound,
+  UserRound,
+  UserRoundX,
   X,
 } from "lucide-react";
 import { api, params } from "./api";
@@ -50,6 +53,9 @@ import {
 import "./style.css";
 import { TeamScoreHeatmap } from "./TeamScoreHeatmap";
 import {
+  ordinal,
+  displayedRelationships,
+  hierarchyPalette,
   technicalFormat,
   scoreColor,
   scoreTone,
@@ -60,8 +66,18 @@ import { useDetectionAI } from "./useDetectionAI";
 
 import {CalculationHelp, ScoreNotesCard, RelationshipHistory} from "./CompletionPanels";
 
+import { ReportLauncher } from "./Report";
+import { DailyTip, useDailyTip } from "./DailyTip";
+
 type Page = "Home" | "Score Analysis" | "Engagement Progress";
 function App() {
+  const [compactNavigation,setCompactNavigation]=useState(()=>window.matchMedia('(max-width: 900px)').matches);
+  useEffect(()=>{
+    const media=window.matchMedia('(max-width: 900px)');
+    const update=()=>setCompactNavigation(media.matches);
+    media.addEventListener('change',update);
+    return()=>media.removeEventListener('change',update);
+  },[]);
   const [boot, setBoot] = useState<Bootstrap | null>(null),
     [page, setPage] = useState<Page>("Engagement Progress");
   const [team, setTeam] = useState("WH-O01-T01"),
@@ -76,7 +92,6 @@ function App() {
     [saving, setSaving] = useState(false);
   const [lookback,setLookback]=useState<number|null>(null);
   const scoreVisited=useRef(false);
-  const [coverage,setCoverage]=useState<any>(null);
   const [notePreview, setNotePreview] = useState<SavedNote | null>(null);
   const [messages, setMessages] = useState<Message[]>([]),
     [message, setMessage] = useState("");
@@ -89,8 +104,7 @@ function App() {
   const [overview, setOverview] = useState<
       { team: Team; analysis: Analysis }[]
     >([]),
-    [activity, setActivity] = useState<any[]>([]),
-    [viewMode, setViewMode] = useState<"scores" | "heatmap">("scores");
+    [activity, setActivity] = useState<any[]>([]);
   const [scoreNotes, setScoreNotes] = useState<Record<string, Details>>({});
   const [scoreNoteStatus, setScoreNoteStatus] = useState<
     Record<string, { loading: boolean; error: string }>
@@ -168,6 +182,10 @@ function App() {
       live = false;
     };
   }, [boot, page, team, year]);
+  const dailyTip = useDailyTip(Boolean(boot));
+  const currentOverview = overview.filter(x => x.analysis.year === year && (team === "all" || x.team.team_id === team));
+  const homeRelationships = displayedRelationships(currentOverview.flatMap(x => x.analysis.inventory));
+  const questionRelationships = displayedRelationships(analysis?.inventory ?? []);
   const meta = boot?.questions.find((q) => q.id === question);
   const relevant =
     analysis?.team_id === team && analysis.year === year
@@ -398,8 +416,6 @@ function App() {
                       scoreVisited.current=true;
                       if(boot?.profile==="coordinator")setTeam("all");
                     }
-                    if (p === "Engagement Progress" && team === "all")
-                      setTeam(boot?.teams[0].team_id ?? "WH-O01-T01");
                   }}
                 >
                   <Icon size={18} />
@@ -410,15 +426,7 @@ function App() {
             },
           )}
         </nav>
-        <div className="sidebar-guide">
-          <BookOpen size={20} />
-          <strong>
-            Better understanding.
-            <br />
-            Better conversations.
-          </strong>
-          <p>Make space for what your team has to say.</p>
-        </div>
+        <div className="sidebar-guide"><DailyTip state={dailyTip} /></div>
         <div className="sidebar-bottom">
           {boot?.profile === "coordinator" && (
             <button className="nav-item" onClick={openAccess}>
@@ -426,7 +434,6 @@ function App() {
               Team access
             </button>
           )}
-          {boot?.profile==='coordinator' && <button className="nav-item" onClick={()=>api('/coverage').then(setCoverage).catch(e=>setError(e.message))}>Coverage report</button>}
           <div className="profile">
             <div className="avatar">
               {boot?.profile === "coordinator" ? "CM" : "TM"}
@@ -440,7 +447,7 @@ function App() {
               <small>Willowmere Health</small>
             </div>
           </div>
-          <label className="profile-switch">
+          {!compactNavigation && (<label className="profile-switch">
             <span>Manager view</span>
             <select
               aria-label="Manager view"
@@ -457,7 +464,7 @@ function App() {
                 </option>
               ))}
             </select>
-          </label>
+          </label>) }
         </div>
       </aside>
       <div className="main-shell">
@@ -472,21 +479,41 @@ function App() {
             <span>{year} survey</span>
             <CircleHelp size={17} />
           </div>
+          {compactNavigation && <div className="mobile-manager-view"><label className="profile-switch">
+            <span>Manager view</span>
+            <select
+              aria-label="Manager view"
+              value={boot?.profile ?? "coordinator"}
+              onChange={(e) => loadProfile(e.target.value)}
+            >
+              <option value="coordinator">Cross-team manager</option>
+              {(boot?.profile === "coordinator"
+                ? boot.teams
+                : (boot?.teams ?? [])
+              ).map((t) => (
+                <option key={t.team_id} value={t.team_id}>
+                  {t.team_name} manager
+                </option>
+              ))}
+            </select>
+          </label></div>}
         </header>
         <main>
+          <div className="mobile-daily-tip"><DailyTip state={dailyTip} /></div>
           <div className="page-heading">
             <div>
-              <div className="eyebrow">LISTEN. UNDERSTAND. MOVE FORWARD.</div>
+              <div className="eyebrow">Discover. Understand. Improve.</div>
               <h1>{page}</h1>
               <p>
                 {page === "Engagement Progress"
                   ? "Turn your team’s engagement patterns into meaningful conversations."
                   : page === "Score Analysis"
                     ? "A clearer picture of your employee experience."
-                    : "Your teams, their progress, and what comes next."}
+                    : "Welcome back! Continue where you left off, make progress on a different team, or look at topline results with IQ12"}
               </p>
             </div>
             <div className="filters">
+              {page==="Engagement Progress" && boot && <ReportLauncher key={`${team}:${year}`} team={team} teamName={teamName} year={year}/>}
               {page==="Score Analysis" && <label>Lookback<div className="select-wrap"><select aria-label="Lookback" value={comparisonYear??"none"} disabled={year===2022} onChange={e=>setLookback(Number(e.target.value))}>{year===2022?<option value="none">No earlier wave</option>:boot?.years.filter(y=>y<year).map(y=><option key={y} value={y}>{y}</option>)}</select></div></label>}
               <label>
                 Team
@@ -496,8 +523,7 @@ function App() {
                     value={team}
                     onChange={(e) => setTeam(e.target.value)}
                   >
-                    {page !== "Engagement Progress" &&
-                      boot?.profile === "coordinator" && (
+                    {boot?.profile === "coordinator" && (
                         <option value="all">All teams</option>
                       )}
                     {boot?.teams.map((t) => (
@@ -545,6 +571,7 @@ function App() {
             </div>
           ) : (
             <>
+              {page === "Engagement Progress" && team === "all" && <section className="panel organization-report-summary"><h2>Organization-wide engagement</h2><p>Willowmere Health · {year} · {format(scores.overall)} / 5 overall engagement (Q01–Q12)</p><p>Use Report to summarize organization-wide scores, question-level trends, recorded team progress and recent activity. Select an individual team to explore its detections.</p><p>Recorded findings addressed reflects manager activity; it does not prove survey improvement.</p></section>}
               {page === "Engagement Progress" && analysis && (
                 <>
                   <section className="progress-panel">
@@ -614,24 +641,15 @@ function App() {
                             >
                               <span>{q.id}</span>
                               <small>
-                                {p.total ? (
-                                  <>
-                                    {p.done === p.total ? (
-                                      <Check size={10} />
-                                    ) : null}
-                                    {p.qualified_findings}
-                                  </>
-                                ) : (
-                                  "—"
-                                )}
+                                {p.total > 0 && p.done === p.total ? <Check size={10} /> : null}
+                                {questionRelationships.filter(i => i.questions.includes(q.id)).length}
                               </small>
                             </button>
                           );
                         })}
                       </div>
                       <p className="score-ring-legend">
-                        Outer ring: red = lower score, amber = moderate, green =
-                        higher. Node colors show hierarchy.
+                        Questions with a red ring indicate a lower overall score, whereas questions with a green ring indicate a higher overall score.
                       </p>
                       <div className="hierarchy-legend">
                         <span>
@@ -686,7 +704,7 @@ function App() {
                     <div className="explore-heading">
                       <div>
                         <div className="section-overline">
-                          2 · REVIEW DETECTIONS
+                          <span className="step-number">2</span> REVIEW DETECTIONS
                         </div>
                         <h2>
                           Exploring <span>{question}</span>
@@ -704,7 +722,7 @@ function App() {
                     {pattern < 0 ? (
                       <>
                         <div className="question-statement">
-                          <span className="question-tag">{question}</span>
+                          <span className="question-tag" style={{background: hierarchyPalette(meta?.hierarchy ?? "").fill, borderColor: hierarchyPalette(meta?.hierarchy ?? "").stroke}}>{question}</span>
                           <div>
                             <small>
                               {hierarchyLabel(meta?.hierarchy ?? "")}
@@ -944,42 +962,6 @@ function App() {
                             </button>
                           </div>
                         )}
-                        {active.covered_by_displayed_relationship_ids.length >
-                          0 && (
-                          <div
-                            className="related-progress"
-                            aria-label="Related progress items"
-                          >
-                            <p>
-                              This score remains visible. Review and complete
-                              each related relationship separately.
-                            </p>
-                            {relationshipPatterns
-                              .filter((r) =>
-                                active.covered_by_displayed_relationship_ids.includes(
-                                  r.id,
-                                ),
-                              )
-                              .map((r) => (
-                                <button
-                                  key={r.id}
-                                  className="text-button"
-                                  onClick={() =>
-                                    setPattern(
-                                      relationshipPatterns.findIndex(
-                                        (p) => p.id === r.id,
-                                      ),
-                                    )
-                                  }
-                                >
-                                  {r.type} · {r.questions.join(" – ")}
-                                  {analysis?.states[r.id]?.addressed
-                                    ? " · Done"
-                                    : ""}
-                                </button>
-                              ))}
-                          </div>
-                        )}
                         {!!analysis?.legacy_records?.length && (
                           <details className="legacy-feedback">
                             <summary>
@@ -1084,9 +1066,11 @@ function App() {
                             id="feedback"
                             value={notesAI.draft}
                             onChange={(e) => notesAI.setDraft(e.target.value)}
-                            placeholder="What did you learn from your team? Keep notes free of employee names and sensitive information."
+                            aria-describedby="feedback-privacy"
+                            placeholder="Ask about this finding, or let IQ12 know what you already know to help improve generated responses."
                             maxLength={4000}
                           />
+                          <small id="feedback-privacy" className="muted">Keep notes free of employee names and sensitive information.</small>
                           <div className="feedback-actions">
                             <span
                               className={
@@ -1239,7 +1223,7 @@ function App() {
                               }
                             }}
                             aria-describedby="chat-keyboard-hint"
-                            placeholder="Ask about this finding or share what you heard…"
+                            placeholder="What did you learn from your team? Type in feedback to help improve generated responses."
                             maxLength={4000}
                           />
                           <button
@@ -1337,11 +1321,7 @@ function App() {
                         ].map(([key, label]) => (
                           <div key={key} className={key}>
                             <span className="level-face">
-                              {key === "engaged"
-                                ? "◡"
-                                : key === "not_engaged"
-                                  ? "—"
-                                  : "◠"}
+                              {React.createElement(key === "engaged" ? UsersRound : key === "not_engaged" ? UserRound : UserRoundX, {size:24, strokeWidth:1.6, "aria-hidden":true})}
                             </span>
                             <strong>
                               {format(
@@ -1380,7 +1360,7 @@ function App() {
                         {teamName} · {year}
                       </span>
                     </div>
-                    <div className="table-scroll">
+                    <div className="table-scroll" role="region" aria-label="Survey question scores; scroll horizontally for all columns" tabIndex={0}>
                       <table>
                         <thead>
                           <tr>
@@ -1438,8 +1418,7 @@ function App() {
                                 </td>
                                 <td>
                                   <span className="percentile-chip">
-                                    {format(score.percentile)}
-                                    <sup>th</sup>
+                                    {ordinal(score.percentile)}
                                   </span>
                                 </td>
                                 {firstInGroup && <td rowSpan={groupQuestions.length} className="group-notes-cell"><div className="notes-grid"><ScoreNotesCard key={`${team}:${year}:${group}`} group={group} note={scoreNotes[`${team}:${year}:${group}`]} status={scoreNoteStatus[`${team}:${year}:${group}`]} busy={busy} generate={refresh=>notes(group,groupQuestions.map(x=>x.id),team,refresh)}/></div></td>}
@@ -1558,11 +1537,14 @@ function App() {
                         Explore engagement progress <ArrowRight size={16} />
                       </button>
                     </div>
-                    <div className="welcome-orbit">
-                      <Users size={45} />
-                      <span>Listen</span>
-                      <span>Explore</span>
-                      <span>Understand</span>
+                    <div className="home-relationships" aria-label="Displayed relationship detection counts">
+                      {[2, 3].map(size => <section key={size} aria-label={`${size}-question relationships`}>
+                        <svg viewBox="0 0 160 120" aria-hidden="true">
+                          {size === 2 ? <line x1="35" y1="60" x2="125" y2="60" /> : <path d="M80 24 L30 98 L130 98 Z" />}
+                          {(size === 2 ? [[35,60],[125,60]] : [[80,24],[30,98],[130,98]]).map(([cx,cy],i) => <circle key={i} cx={cx} cy={cy} r="12" />)}
+                        </svg>
+                        <p>{currentOverview.length ? `${homeRelationships.filter(i => i.questions.length === size).length} Detections Found` : "Loading detections…"}</p>
+                      </section>)}
                     </div>
                   </div>
                   <div className="home-grid">
@@ -1702,26 +1684,8 @@ function App() {
                   <section className="panel">
                     <div className="section-header">
                       <div><h2>Your results</h2><p className="section-description">Results compare all authorized teams in this survey year. Progress, recent activity and next conversations follow the team filter.</p></div>
-                      <div className="segmented">
-                        <button
-                          className={viewMode === "scores" ? "active" : ""}
-                          onClick={() => setViewMode("scores")}
-                        >
-                          Team scores
-                        </button>
-                        <button
-                          className={viewMode === "heatmap" ? "active" : ""}
-                          onClick={() => setViewMode("heatmap")}
-                        >
-                          Heatmap
-                        </button>
-                      </div>
                     </div>
-                    {viewMode === "scores" ? (
-                      <DotPlot data={scores} />
-                    ) : (
-                      <TeamScoreHeatmap data={scores} />
-                    )}
+                    <TeamScoreHeatmap data={scores} />
                   </section>
                 </>
               )}
@@ -1765,12 +1729,12 @@ function App() {
             </h3>
             <p>{evidence.benchmark_definition}</p>
             <small>
-              Technical diagnostics · active evidence tier α ={" "}
-              {evidence.active_alpha}. These exploratory comparisons do not
+              Technical diagnostics · Welch α ={" "}
+              {evidence.active_alpha}{(evidence.qualification_policy.unique_adjustment === "BH" || evidence.qualification_policy.bh_family_size === 78) ? " · Unique uses Fisher BH-FDR q = 0.05 (78 pairs per team/year)" : " · Unique uses raw Fisher p ≤ 0.05"}. These exploratory comparisons do not
               establish causation.
             </small>
           </div>
-          <details><summary>Diagnostic sensitivity (does not change qualification)</summary><p>Active alpha remains 0.05. These Welch/Fisher candidate comparisons do not select a tier, relax Connected criteria, or affect display or progress.</p><div className="table-scroll"><table><thead><tr><th>Type / questions</th>{[.05,.10,.15,.20].map(a=><th key={a}>p ≤ {a.toFixed(2)}</th>)}</tr></thead><tbody>{evidence.diagnostics?.candidates.map((i:any)=><tr key={i.id}><td>{i.type} · {i.questions.join(' / ')}</td>{[.05,.10,.15,.20].map(a=><td key={a}>{i.qualifies_at[String(a)]?'Yes':'No'}</td>)}</tr>)}</tbody></table></div></details>
+          {(evidence.qualification_policy.unique_adjustment === "BH" || evidence.qualification_policy.bh_family_size === 78) ? <p className="muted">Unique qualification uses BH-adjusted p ≤ 0.05 over all 78 Fisher tests in this team/year. Raw Fisher p alone does not qualify Unique. Welch remains unadjusted at p ≤ 0.05.</p> : <details><summary>Diagnostic sensitivity (does not change qualification)</summary><p>Active alpha remains 0.05. These Welch/Fisher candidate comparisons do not select a tier, relax Connected criteria, or affect display or progress.</p><div className="table-scroll"><table><thead><tr><th>Type / questions</th>{[.05,.10,.15,.20].map(a=><th key={a}>p ≤ {a.toFixed(2)}</th>)}</tr></thead><tbody>{evidence.diagnostics?.candidates.map((i:any)=><tr key={i.id}><td>{i.type} · {i.questions.join(' / ')}</td>{[.05,.10,.15,.20].map(a=><td key={a}>{i.qualifies_at[String(a)]?'Yes':'No'}</td>)}</tr>)}</tbody></table></div></details>}
           {Object.entries(evidence.finding.scores).map(
             ([q, s]: [string, any]) => (
               <div className="evidence-card" key={q}>
@@ -1843,14 +1807,13 @@ function App() {
                   Qualification: every included question has the specified score
                   direction, every included item's two-sided Welch p-value is at
                   most 0.05, and every team correlation is strictly greater than
-                  0.75. No Fisher qualification.
+                  {evidence.qualification_policy.connected_r_min_exclusive.toFixed(2)}. No Fisher qualification.
                 </small>
               )}
             </div>
           ))}
         </Modal>
       )}
-      {coverage && <Modal title="Statistical coverage" close={()=>setCoverage(null)}><p>Actual fixed-alpha 0.05 coverage, strict positive Connected r &gt; 0.75. No minimum target or dataset calibration. Zero findings do not imply a problem with a team.</p><p>{coverage.summary.raw_detection_records} findings; {coverage.summary.zero_detection_cells} question/team/year cells with zero detections.</p><div className="table-scroll"><table><thead><tr><th>Team / year</th><th>Total</th><th>Score Difference / Strength / Weakness / Unique</th><th>Question counts Q00–Q12</th><th>Zero-count questions</th></tr></thead><tbody>{coverage.runs.map((r:any)=><tr key={r.team_id+r.year}><td>{r.team} · {r.year}</td><td>{r.raw_detection_records}</td><td>{["Score Difference","Connected Strength","Connected Weakness","Unique Relationship"].map(t=>r.types[t]).join(" / ")}</td><td>{Object.entries(r.counts).map(([q,n])=>`${q}: ${n}`).join(" · ")}</td><td>{r.zero_detection_questions.join(', ')||'None'}</td></tr>)}</tbody></table></div></Modal>}
       {questionModal && scores && (
         <Modal
           title={`${questionModal} · ${boot?.questions.find((q) => q.id === questionModal)?.short}`}
@@ -1946,46 +1909,60 @@ function Modal({
   close: () => void;
   children: React.ReactNode;
 }) {
-  useEffect(() => {
-    const f = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
+  const dialog=useRef<HTMLDialogElement>(null);
+  const headingId=useId();
+  useEffect(()=>{
+    const opener=document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const element=dialog.current!;
+    element.showModal();
+    return()=>{
+      element.close();
+      if(opener?.isConnected)opener.focus();
     };
-    document.addEventListener("keydown", f);
-    return () => document.removeEventListener("keydown", f);
-  }, [close]);
-  return (
-    <div className="modal-overlay" onClick={close}>
-      <section
-        className="modal"
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        onClick={(e) => e.stopPropagation()}
-      >
+  },[]);
+  return createPortal(
+    <dialog ref={dialog} className="modal-overlay native-modal" aria-modal="true" aria-labelledby={headingId}
+      onCancel={event=>{event.preventDefault();close();}}
+      onClick={event=>{if(event.target===event.currentTarget)close();}}>
+      <section className="modal">
         <div className="modal-heading">
-          <h2>{title}</h2>
-          <button
-            aria-label="Close dialog"
-            className="icon-button"
-            onClick={close}
-          >
-            <X size={19} />
-          </button>
+          <h2 id={headingId}>{title}</h2>
+          <button aria-label="Close dialog" className="icon-button" onClick={close}><X size={19}/></button>
         </div>
         {children}
       </section>
-    </div>
+    </dialog>,document.body
   );
 }
+
 function DotPlot({ data }: { data: ScoreSummary }) {
+  const teams = Array.from(new Map(data.team_scores.map(t => [t.team_id, t])).values());
+  const teamIdsKey = JSON.stringify(teams.map(t => t.team_id).sort());
+  const [hiddenTeams, setHiddenTeams] = useState<Set<string>>(() => new Set());
+  // A new authorized team list starts fully visible. Selection lasts only for
+  // this mounted chart; nothing is persisted or fetched here.
+  useEffect(() => setHiddenTeams(new Set()), [teamIdsKey]);
+  const toggleTeam = (id: string) => setHiddenTeams(previous => {
+    const next = new Set(previous);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    return next;
+  });
   return (
-    <div className="dotplot">
-      <div className="dotplot-legend">
-        {data.team_scores.map((t, i) => (
-          <span key={t.team_id}>
+    <div className="dotplot" role="region" aria-label="Team performance chart; scroll horizontally for all scores" tabIndex={0}>
+      <div className="dotplot-legend" role="group" aria-label="Visible teams">
+        {teams.map(t => (
+          <button
+            key={t.team_id}
+            type="button"
+            className="dotplot-team"
+            aria-pressed={!hiddenTeams.has(t.team_id)}
+            title={`${hiddenTeams.has(t.team_id) ? "Show" : "Hide"} ${t.team_name}`}
+            onClick={() => toggleTeam(t.team_id)}
+          >
             <i style={{ background: teamColor(t.team_id) }} />
             {t.team_name}
-          </span>
+          </button>
         ))}
         {data.organization_means && (
           <span>
@@ -1993,6 +1970,9 @@ function DotPlot({ data }: { data: ScoreSummary }) {
             Organization mean △
           </span>
         )}
+        <button type="button" className="text-button dotplot-show-all" onClick={() => setHiddenTeams(new Set())}>
+          Show All
+        </button>
       </div>
       <svg
         viewBox="0 0 900 365"
@@ -2048,14 +2028,17 @@ function DotPlot({ data }: { data: ScoreSummary }) {
             <text x="25" y={27 + i * 25} className="chart-small">
               {q}
             </text>
-            {data.team_scores.map((t, j) => (
+            {teams.filter(t => !hiddenTeams.has(t.team_id)).map(t => (
               <circle
                 key={t.team_id}
+                data-team-id={t.team_id}
                 cx={80 + (t.means[q] - 1) * 190}
                 cy={23 + i * 25}
                 r="4"
                 fill={teamColor(t.team_id)}
                 opacity=".85"
+                stroke="#46543f"
+                strokeWidth="1.5"
               >
                 <title>
                   {t.team_name} · {q}: {format(t.means[q])}

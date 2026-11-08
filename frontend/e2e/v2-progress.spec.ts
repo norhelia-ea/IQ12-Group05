@@ -35,7 +35,7 @@ test("v2 score notes cannot complete relationships and status follows the same r
   await expect(
     page.getByRole("button", { name: "Mark as addressed", exact: true }),
   ).toHaveCount(0);
-  await expect(page.getByLabel("Related progress items")).toBeVisible();
+  await expect(page.getByLabel("Related progress items")).toHaveCount(0);
   await page
     .getByLabel("Conversation notes")
     .fill("Phase 3 browser fixture: score context only.");
@@ -61,13 +61,7 @@ test("v2 score notes cannot complete relationships and status follows the same r
       i.questions.includes("Q00"),
   );
   const label = `${relationship.type}: ${relationship.questions.join(", ")}`;
-  await page
-    .getByLabel("Related progress items")
-    .getByRole("button", {
-      name: `${relationship.type} · ${relationship.questions.join(" – ")}`,
-      exact: true,
-    })
-    .click();
+  await page.getByRole("button", { name: "Next pattern", exact: true }).click();
   await expect(
     page.getByRole("img", { name: label, exact: true }),
   ).toBeVisible();

@@ -105,3 +105,29 @@ runtime/
 frontend/test-results/
 frontend/playwright-report/
 *.tsbuildinfo
+
+# Local-only pre-activation code and history backups
+data_generation/willowmere/analysis/v2_local_activation/backups/
+
+# Private local validation captures, copied notes/chats and browser artifacts
+/analysis/
+/frontend/frontend/
+/docs/accessibility-evidence/
+# Research/preview captures and local history baselines stay local.
+/data_generation/willowmere/analysis/
+# Candidate outputs are opt-in: active local V2 and frozen regression inputs only.
+/data_generation/willowmere/candidates/*/analysis/
+/data_generation/willowmere/candidates/*/PROTECTED_BEFORE.json
+/data_generation/willowmere/candidates/*/outputs/
+!/data_generation/willowmere/candidates/varied_correlations_v2/outputs/
+/data_generation/willowmere/candidates/varied_correlations_v2/outputs/*
+!/data_generation/willowmere/candidates/varied_correlations_v2/outputs/organizations.csv
+!/data_generation/willowmere/candidates/varied_correlations_v2/outputs/teams.csv
+!/data_generation/willowmere/candidates/varied_correlations_v2/outputs/questions.csv
+!/data_generation/willowmere/candidates/varied_correlations_v2/outputs/synthetic_engagement.csv
+!/data_generation/willowmere/candidates/minimal_correlation_diversity/outputs/
+/data_generation/willowmere/candidates/minimal_correlation_diversity/outputs/*
+!/data_generation/willowmere/candidates/minimal_correlation_diversity/outputs/organizations.csv
+!/data_generation/willowmere/candidates/minimal_correlation_diversity/outputs/teams.csv
+!/data_generation/willowmere/candidates/minimal_correlation_diversity/outputs/questions.csv
+!/data_generation/willowmere/candidates/minimal_correlation_diversity/outputs/synthetic_engagement.csv

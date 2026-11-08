@@ -19,10 +19,11 @@ def isolated_app(port=8076):
     import iq12.ai.client as client
     import iq12.ai.service as service
     import iq12.ai.rag as rag
+    import iq12.ai.reports as report_ai
     from iq12.ai.client import AIUnavailable
     from iq12.storage import Store
     from fastapi.routing import APIRoute
-    originals=(main.store,client.credential,client.azure_client,service.azure_client,rag.azure_client)
+    originals=(main.store,client.credential,client.azure_client,service.azure_client,rag.azure_client,report_ai.azure_client)
     old_origin=os.environ.get('APP_ORIGIN')
     def forbidden(*args,**kwargs):
         raise AIUnavailable('Live Azure is disabled in this disposable test server.')
@@ -30,8 +31,10 @@ def isolated_app(port=8076):
         store=Store(Path(folder)/'test.sqlite3')
         main.store=lambda:store
         client.credential=lambda:None
-        client.azure_client=service.azure_client=rag.azure_client=forbidden
+        client.azure_client=service.azure_client=rag.azure_client=report_ai.azure_client=forbidden
+        main.reports.cache_clear()
         main.ai.cache_clear()
+        main.daily_tips.cache_clear()
         os.environ['APP_ORIGIN']=f'http://127.0.0.1:{port}'
         identity=APIRoute('/api/test-identity',lambda:{'purpose':'IQ12 disposable browser tests','pid':os.getpid(),'live_ai_disabled':True,'temporary_database':True},methods=['GET'])
         main.app.router.routes.insert(0,identity)
@@ -39,8 +42,10 @@ def isolated_app(port=8076):
             yield main.app
         finally:
             main.app.router.routes.remove(identity)
-            main.store,client.credential,client.azure_client,service.azure_client,rag.azure_client=originals
+            main.store,client.credential,client.azure_client,service.azure_client,rag.azure_client,report_ai.azure_client=originals
+            main.reports.cache_clear()
             main.ai.cache_clear()
+            main.daily_tips.cache_clear()
             if old_origin is None:os.environ.pop('APP_ORIGIN',None)
             else:os.environ['APP_ORIGIN']=old_origin
 

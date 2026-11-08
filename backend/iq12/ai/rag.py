@@ -48,6 +48,31 @@ def corpus_fingerprint():
         digest.update((ROOT/s["path"]).read_bytes())
     return digest.hexdigest()
 
+
+REFERENCE_HEADING=re.compile(r'^\s*(?:\d+\s+)?(?:references|bibliography|works cited|suggested reading)\b',re.I)
+
+
+def filter_reference_passages(chunks):
+    """Reject an entire reference-list page, including its continuation chunks.
+
+    A bibliography names publications; it cannot support claims about findings.
+    The index and its original page/chunk provenance remain unchanged.
+    """
+    pages={(c['source_id'],c['page']) for c in chunks if REFERENCE_HEADING.match(c['text'])}
+    for c in chunks:
+        years=len(re.findall(r'\b(?:19|20)\d{2}\b',c['text']))
+        records=len(re.findall(r'(?:https?://|doi\b|\bPress;|\b\d+\(\d+\):\d+)',c['text'],re.I))
+        if years>=4 and records>=3:pages.add((c['source_id'],c['page']))
+    return [c for c in chunks if (c['source_id'],c['page']) not in pages]
+
+
+def conversation_guidance(chunk):
+    # Content as well as title must support conversation practice; a study title
+    # alone is never treated as evidence for advice or findings.
+    text=chunk['text'].casefold()
+    return bool(re.search(r'\b(listen(?:ing)?|open[- ]ended|ask(?:ing)?|encourage|participation|contribute|collaborative|ownership|action plan)\b',text)
+                and re.search(r'\b(question|employee|team|manager|conversation|listen)\b',text))
+
 def build_index():
     RAG_DIR.mkdir(parents=True,exist_ok=True)
     chunks = extract_chunks()
@@ -101,14 +126,30 @@ class Retriever:
         words = set(re.findall(r"[a-z]{4,}",query.lower()))
         lexical = np.asarray([len(words & set(re.findall(r"[a-z]{4,}",c["text"].lower()))) / max(len(words),1) for c in self.chunks])
         order = np.argsort(-(similarities + .15*lexical))
+        # Filter BEFORE limiting, so bibliography continuations cannot consume
+        # the five available slots and filtered slots are filled substantively.
+        usable={c['id'] for c in filter_reference_passages(self.chunks)}
+        candidates=[int(i) for i in order if self.chunks[int(i)]['id'] in usable]
         selected, seen_pages = [], set()
-        for idx in order:
-            chunk = self.chunks[int(idx)]
-            page = (chunk["source_id"],chunk["page"])
-            if page in seen_pages:
-                continue
+        def append(idx):
+            chunk=self.chunks[idx];page=(chunk['source_id'],chunk['page'])
+            if page in seen_pages:return
             seen_pages.add(page)
-            selected.append({**chunk,"similarity": float(similarities[idx])})
-            if len(selected)==limit:
-                break
-        return selected
+            selected.append({**chunk,'similarity':float(similarities[idx])})
+        if 'employee-conversation guidance' in query and candidates:
+            # Reserve up to two reasonably relevant substantive guidance pages,
+            # then one item-definition page, within the same existing index.
+            floor=float(similarities[candidates[0]])-.20
+            guidance=[i for i in candidates if float(similarities[i])>=floor and conversation_guidance(self.chunks[i])]
+            specific=[i for i in guidance if 'Effective Team Conversations' in self.chunks[i]['title']]
+            for idx in (specific+guidance):
+                if sum(conversation_guidance(c) for c in selected)>=min(2,limit):break
+                append(idx)
+            qs=set(re.findall(r'\bQ\d{2}\b',query))
+            for idx in candidates:
+                if qs & set(re.findall(r'\bQ\d{2}\b',self.chunks[idx]['text'])):
+                    append(idx);break
+        for idx in candidates:
+            if len(selected)>=limit:break
+            append(idx)
+        return selected[:limit]

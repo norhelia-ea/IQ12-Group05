@@ -25,8 +25,8 @@ test('Score Analysis defaults to all teams, compares selected history, and expos
   await expect(page.getByLabel('Team',{exact:true})).toHaveValue('WH-O01-T04');
 });
 
-test('Notes span their hierarchy rows and expand without changing row heights',async({page})=>{
-  await page.route(/\/api\/ai\/score-notes\?/,route=>route.fulfill({json:detailsFixture()}));
+test('Notes span hierarchy rows and expand in normal table flow',async({page})=>{
+  await page.route(/\/api\/ai\/score-notes\?/,route=>route.fulfill({json:{...detailsFixture(),what_it_means:'Explicit offline browser fixture. '.repeat(35)}}));
   await page.goto('/');
   await page.getByRole('button',{name:'Score Analysis',exact:true}).click();
   const cells=page.locator('.group-notes-cell');
@@ -35,11 +35,12 @@ test('Notes span their hierarchy rows and expand without changing row heights',a
   const card=page.locator('.notes-grid > div').nth(2);
   const before=await card.evaluate(el=>el.closest('tr')!.getBoundingClientRect().height);
   await card.getByRole('button',{name:'Generate notes',exact:true}).click();
-  await expect(card.getByRole('button',{name:'Minimize notes'})).toBeVisible();
-  await expect(card).toContainText('Browser fixture explanation');
-  expect(await card.evaluate(el=>el.closest('tr')!.getBoundingClientRect().height)).toBeCloseTo(before,0);
-  await card.getByRole('button',{name:'Minimize notes'}).click();
-  await expect(card.getByRole('button',{name:'Expand notes'})).toBeVisible();
+  await expect(card.getByRole('button',{name:'Show more'})).toBeVisible();
+  await card.getByRole('button',{name:'Show more'}).click();
+  await expect(card).toContainText('Explicit offline browser fixture.');
+  expect(await card.evaluate(el=>el.closest('tr')!.getBoundingClientRect().height)).toBeGreaterThan(before);
+  await card.getByRole('button',{name:'Show less'}).click();
+  await expect(card.getByRole('button',{name:'Show more'})).toBeVisible();
 });
 
 test('Home team filtering, About the Assistant, and complete coverage remain offline',async({page})=>{
@@ -52,9 +53,11 @@ test('Home team filtering, About the Assistant, and complete coverage remain off
   await expect(page.locator('.up-next')).not.toContainText('Nursing');
   await page.getByText('About the Assistant',{exact:true}).click();
   await expect(page.locator('.home-assistant')).toContainText('does not calculate detections');
-  await page.getByRole('button',{name:'Coverage report',exact:true}).click();
-  await expect(page.getByRole('dialog',{name:'Statistical coverage'})).toContainText('1517 findings');
-  await expect(page.getByRole('dialog').locator('tbody tr')).toHaveCount(55);
+  await expect(page.getByRole('button',{name:'Coverage report',exact:true})).toHaveCount(0);
+  const coverage=await(await page.request.get('/api/coverage')).json();
+  const profile=await(await page.request.get('/api/health')).json();
+  expect(coverage.summary.raw_detection_records).toBe(profile.local_profile==='validated-v2'?1283:1517);
+  expect(coverage.runs).toHaveLength(55);
   expect(aiRequests).toEqual([]);
 });
 
@@ -66,7 +69,13 @@ test('relationship history and internal sensitivity preserve the selected findin
   await expect(page.locator('.relationship-history tbody tr')).toHaveCount(5);
   await page.getByRole('button',{name:'View internal statistical evidence'}).click();
   const modal=page.getByRole('dialog');
-  await modal.getByText('Diagnostic sensitivity (does not change qualification)',{exact:true}).click();
-  await expect(modal).toContainText('Active alpha remains 0.05');
-  await expect(modal.locator('tbody tr')).toHaveCount(91);
+  const profile=await(await page.request.get('/api/health')).json();
+  if(profile.local_profile==='validated-v2'){
+    await expect(modal).toContainText('BH-adjusted p ≤ 0.05 over all 78 Fisher tests');
+    await expect(modal).toContainText('Raw Fisher p alone does not qualify Unique');
+  }else{
+    await modal.getByText('Diagnostic sensitivity (does not change qualification)',{exact:true}).click();
+    await expect(modal).toContainText('Active alpha remains 0.05');
+    await expect(modal.locator('tbody tr')).toHaveCount(91);
+  }
 });

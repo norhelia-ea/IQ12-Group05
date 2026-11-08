@@ -16,7 +16,7 @@ for (const viewport of [
   { width: 390, height: 844 },
   { width: 320, height: 740 },
 ]) {
-  test(`original compact pages at 100% zoom: ${viewport.width}px`, async ({
+  test(`accessible pages at 100% zoom: ${viewport.width}px`, async ({
     page,
   }) => {
     await page.setViewportSize(viewport);
@@ -52,15 +52,16 @@ for (const viewport of [
           root: getComputedStyle(document.documentElement).fontSize,
           body: getComputedStyle(document.body).fontSize,
           fits: document.documentElement.scrollWidth <= window.innerWidth + 1,
+          overflowing: [...document.querySelectorAll('body *')].filter(el=>el.getBoundingClientRect().right>innerWidth+1 && !el.closest('.table-scroll,.dotplot')).slice(0,8).map(el=>({tag:el.tagName,css:String(el.className),right:el.getBoundingClientRect().right})),
           main: main.getBoundingClientRect().width,
           available: window.innerWidth - sidebar.getBoundingClientRect().width,
           sidebar: sidebar.getBoundingClientRect().width,
         };
       });
       expect(sizes.zoom).toBe(1);
-      expect(sizes.root).toBe("13px");
-      expect(sizes.body).toBe("13px");
-      expect(sizes.fits, `${name} must fit ${viewport.width}px`).toBe(true);
+      expect(sizes.root).toBe("16px");
+      expect(sizes.body).toBe("16px");
+      expect(sizes.fits, `${name} must fit ${viewport.width}px: ${JSON.stringify(sizes.overflowing)}`).toBe(true);
       expect(
         Math.abs(sizes.main - Math.min(sizes.available, 1640)),
       ).toBeLessThanOrEqual(2);
@@ -90,6 +91,9 @@ for (const viewport of [
     await page
       .getByRole("button", { name: "Engagement Progress", exact: true })
       .click();
+    // All Teams now remains selected for organization reports. This assertion
+    // intentionally exercises an individual team's relationship network.
+    await page.getByLabel("Team", { exact: true }).selectOption("WH-O01-T01");
     await page
       .getByRole("button", { name: "Next pattern", exact: true })
       .click();
@@ -100,6 +104,7 @@ for (const viewport of [
       await page.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth + 1,
       ),
+      JSON.stringify(await page.evaluate(()=>[...document.querySelectorAll('body *')].filter(el=>el.getBoundingClientRect().right>innerWidth+1 && !el.closest('.table-scroll,.dotplot')).slice(0,12).map(el=>({tag:el.tagName,css:String(el.className),right:el.getBoundingClientRect().right}))))
     ).toBe(true);
     expect(requests).toEqual([]);
   });

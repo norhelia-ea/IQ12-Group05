@@ -2,11 +2,11 @@
 from itertools import combinations
 import math
 import numpy as np
-from scipy.stats import norm, t
+from scipy.stats import norm, t, false_discovery_control
 from .config import QUESTIONS
-from .contracts import detection_id, V2QualificationPolicy
+from .contracts import detection_id, active_qualification_policy
 
-QUALIFICATION_POLICY = V2QualificationPolicy()
+QUALIFICATION_POLICY = active_qualification_policy()
 ALPHA = QUALIFICATION_POLICY.alpha
 # Internal evidence compatibility only: there is no adaptive ladder.
 TIERS = [ALPHA]
@@ -40,7 +40,7 @@ def fisher(rt, rb, nt, nb):
 
 
 def connected_qualifies(gaps, edges, positive, p_values):
-    """V2: every item passes Welch and every positive team edge is > .75."""
+    """Every item passes Welch and every positive edge exceeds the active gate."""
     size = len(gaps)
     if size not in {2, 3} or len(p_values) != size or len(edges) != size * (size - 1) // 2:
         return False
@@ -99,8 +99,25 @@ def qualifies(item):
     # Connected candidates already pass all direction, Welch and edge gates.
     if item["type"].startswith("Connected"):
         return True
-    p = item["p_value"]
+    p = item.get("bh_adjusted_p_value") if item["type"] == "Unique Relationship" and getattr(QUALIFICATION_POLICY,"unique_adjustment",None)=="BH" else item["p_value"]
     return p is not None and np.isfinite(p) and 0 <= p <= ALPHA
+
+
+def prepare_fisher_evidence(items):
+    """Reuse the validated preview BH adapter, before any qualification/display.
+
+    Raw Fisher evidence is never overwritten. Fail closed on an incomplete family.
+    """
+    if getattr(QUALIFICATION_POLICY,"unique_adjustment",None)!="BH":
+        return
+    unique = [i for i in items if i["type"] == "Unique Relationship"]
+    if len(unique)!=78:
+        raise ValueError("BH qualification requires all 78 evaluable Fisher comparisons")
+    adjusted = false_discovery_control([i["p_value"] for i in unique],method="bh")
+    for item,p in zip(unique,adjusted):
+        item.update(raw_fisher_p_value=item["p_value"],bh_adjusted_p_value=float(p),bh_family_size=78,
+                    qualification_method="within-team/year BH-FDR q <= 0.05")
+        item["edges"][0].update(raw_fisher_p_value=item["p_value"],bh_adjusted_p_value=float(p),bh_family_size=78)
 
 
 def coverage(items):
@@ -165,6 +182,7 @@ def map_issues(items):
 
 def analyze(team, benchmark, team_id, year):
     items, scores, correlations = candidates(team, benchmark, team_id, year)
+    prepare_fisher_evidence(items)
     alpha, ladder, shortfall = choose_tier(items)
     selected = [i for i in items if qualifies(i)]
     for item in selected:

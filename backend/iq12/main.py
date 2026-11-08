@@ -5,13 +5,14 @@ from datetime import datetime, timezone
 from fastapi import FastAPI, HTTPException, Cookie, Depends, Response, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from .config import ROOT, RAG_DIR, allowed_origins, secure_cookies
+from .config import ROOT, RAG_DIR, allowed_origins, secure_cookies, SESSION_COOKIE, LOCAL_PROFILE
 from .data import DataRepository
 from .storage import Store
-from .schemas import SessionInput, StatusInput, FeedbackInput, NoteInput, GrantInput, AIInput, ChatInput
+from .schemas import SessionInput, StatusInput, FeedbackInput, NoteInput, GrantInput, AIInput, ChatInput, ReportInput
 from .ai.client import AIUnavailable, protect_text
 from .ai.rag import source_records
 from .ai.service import AIService, facts_for
+from .ai.daily_tip import DailyTips
 
 app = FastAPI(title="IQ12 2.0", docs_url="/api/docs", openapi_url="/api/openapi.json")
 
@@ -44,7 +45,7 @@ async def origin_check(request: Request, call_next):
 async def ai_error(request, exc):
     return JSONResponse({"detail":str(exc)},status_code=503)
 
-def profile(iq12_session: str | None = Cookie(default=None)):
+def profile(iq12_session: str | None = Cookie(default=None,alias=SESSION_COOKIE)):
     if not iq12_session:
         raise HTTPException(401,"Select a manager profile")
     with store().db() as db:
@@ -52,6 +53,14 @@ def profile(iq12_session: str | None = Cookie(default=None)):
     if not row:
         raise HTTPException(401,"Session expired; select a manager profile")
     return row[0]
+
+@lru_cache
+def daily_tips():
+    return DailyTips(store())
+
+@app.post("/api/daily-tip")
+def daily_tip(retry: bool = False, person=Depends(profile)):
+    return daily_tips().get(retry=retry)
 
 def ensure_team(team_id, person):
     ids = {t["team_id"] for t in repository().teams}
@@ -88,7 +97,7 @@ def progress_payload(analysis,states):
 
 @app.get("/api/health")
 def health():
-    return {"status":"ok","application":"IQ12 2.0"}
+    return {"status":"ok","application":"IQ12 2.0","local_profile":LOCAL_PROFILE}
 
 @app.post("/api/session")
 def select_session(body:SessionInput,response:Response):
@@ -100,7 +109,7 @@ def select_session(body:SessionInput,response:Response):
     token = secrets.token_urlsafe(32)
     with store().db() as db:
         db.execute("INSERT INTO sessions VALUES (?,?,?)",(token,body.profile,datetime.now(timezone.utc).isoformat()))
-    response.set_cookie("iq12_session",token,httponly=True,samesite="strict",max_age=28800,secure=secure_cookies())
+    response.set_cookie(SESSION_COOKIE,token,httponly=True,samesite="strict",max_age=28800,secure=secure_cookies())
     return {"profile":body.profile}
 
 @app.get("/api/bootstrap")
@@ -170,8 +179,14 @@ def diagnostics(team_id:str,year:int=Query(ge=2022,le=2026),person=Depends(profi
         raise HTTPException(403,'Internal diagnostics are restricted to the cross-team manager')
     if team_id=='all':
         raise HTTPException(400,'Select one team')
-    from .analytics import candidates
+    from .analytics import candidates, prepare_fisher_evidence, QUALIFICATION_POLICY, qualifies
     candidates_,_,_=candidates(repository().selected(team_id,year),repository().benchmark_year(year),team_id,year)
+    if getattr(QUALIFICATION_POLICY,"unique_adjustment",None)=="BH":
+        prepare_fisher_evidence(candidates_)
+        return {"active_alpha":.05,"diagnostic_only":True,"adjustment":"BH","family_size":78,
+                "candidates":[{"id":i["id"],"type":i["type"],"questions":i["questions"],"raw_p_value":i["p_value"],
+                               "bh_adjusted_p_value":i.get("bh_adjusted_p_value"),"qualifies_active":qualifies(i)}
+                              for i in candidates_ if i["type"] in {"Score Difference","Unique Relationship"}]}
     # Sensitivity labels for Welch/Fisher candidates only. No selection, display or progress is changed.
     rows=[{'id':i['id'],'type':i['type'],'questions':i['questions'],'p_value':i['p_value'],
            'qualifies_at':{str(level):i['p_value']<=level for level in (.05,.10,.15,.20)}}
@@ -338,6 +353,20 @@ def score_notes(body:AIInput,team_id:str,questions:str,year:int=Query(ge=2022,le
     item['team_names']={t['team_id']:t['team_name'] for t in repository().teams if team_id=='all' or t['team_id']==team_id}
     feedback=store().team_note_context(team_id,year)
     return ai().generate(item,feedback,body.refresh)
+
+@lru_cache
+def reports():
+    from .ai.reports import ReportService
+    return ReportService()
+
+@app.post("/api/ai/report")
+def engagement_report(body:ReportInput,team_id:str,year:int=Query(ge=2022,le=2026),person=Depends(profile)):
+    ensure_team(team_id,person)
+    from .reporting import build_report_context
+    context,figures=build_report_context(repository(),store(),team_id,year,body,progress_payload,
+        technical=person=='coordinator' and body.audience.value=='myself')
+    # Report generation is read-only: no activity, notes, snapshots or status writes.
+    return reports().generate(context,figures)
 
 @app.get("/api/sources/{source_id}")
 def source(source_id:str,person=Depends(profile)):

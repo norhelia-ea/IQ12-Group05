@@ -16,6 +16,11 @@ export const detailsFixture = (version = 0, note_ids: string[] = []) => ({
   note_ids,
 });
 export async function cachedDetectionFixture(page: Page) {
+  await page.route(/\/api\/daily-tip(?:\?|$)/, route => route.fulfill({json: {
+    date: new Date().toISOString().slice(0,10), timezone: "America/New_York", status: "ready",
+    tip: "Offline daily-tip browser fixture: invite a colleague to share one work experience.",
+    error: null, retry_at: null, next_refresh_at: new Date(Date.now()+86400000).toISOString(),
+  }}));
   await page.route(/\/api\/ai\/details\/cached\?/, (route) =>
     route.fulfill({ json: { available: true, details: detailsFixture() } }),
   );

@@ -2,17 +2,35 @@
 
 A local manager-workflow prototype built from the supplied Goal Prompt and complementary documents. React, TypeScript and Vite render the interface; FastAPI and Python perform all deterministic processing. The GWU Azure OpenAI sandbox supports only grounded AI explanations, questions and chat.
 
-V2 Phase 2 statistical qualification is active: fixed alpha .05 for Welch/Fisher,
-and strict positive r > .75 plus a passing Welch test for every included Connected
-item. See [Phase 2 coverage and verification](docs/V2_PHASE2_STATISTICS.md).
-[Phase 3 display and progress rules](docs/V2_PHASE3_PROGRESS.md) are also active:
-displayed relationships have independent completion; covered Score Differences
-remain visible without a separate completion control. Legacy feedback/status history
-is retained read-only, not reassigned to new progress. Restart the backend with
-`./start.sh` to load the upgrade; its first database access creates and verifies a
-private local backup before adding state tables. Existing v2 completion is
-preserved; pre-v2 completion remains in the labeled legacy panel without an
-automatic reassignment.
+## Current version and statistical profiles
+
+`./start.sh` defaults to the approved **validated-v2 local profile**: existing
+Willowmere V2 responses, unchanged healthcare benchmark, two-sided Welch p ≤ .05,
+Connected strict positive Pearson r > .70 (all three edges for a trio), and
+Unique independent Fisher comparisons with BH-FDR q = .05 across all 78 tests
+per team/year. Approved display/deduplication and independent relationship
+completion rules remain in effect. Covered Score Differences remain visible
+without creating duplicate progress items.
+
+`./start.sh --original` retains the original dataset and qualification (Connected
+r > .75, raw Fisher p ≤ .05), with separate storage. The Render startup still
+uses that original profile: validated-v2 is deliberately blocked when
+`RENDER=true`. This GitHub update does **not** activate V2 on Render. A separately
+approved deployment change and verification are required to match the current
+local profile on the existing hosted service.
+
+Local V2 state lives in ignored `runtime/local-v2/`; original state lives in
+ignored `runtime/`. SQLite, Saved Notes, chat and completion history are never
+included in the repository. No migration between profiles is required to switch
+back. The existing packaged reference index is shared read-only.
+
+Recent improvements include the shared research-grounded Daily Tip, interactive
+Team Performance legend, accessibility and workflow styling, task-specific AI
+quality guards and retrieval, and audience-specific reports. Reports offer a
+measured **1–10 page maximum printable summary**, with the original draft and
+evidence retained separately on screen. See [report behavior and validation](docs/AI_GENERATED_REPORTS.md),
+[AI quality improvements](docs/AI_QUALITY_IMPROVEMENTS.md), and the
+[GitHub update record](docs/GITHUB_UPDATE_2026_11_08.md).
 
 [Phase 4 Saved Notes and AI history](docs/V2_PHASE4_NOTES_AI.md) is active.
 Opening a detection reuses valid cached AI or generates once on a cache miss.
@@ -32,15 +50,14 @@ Home filtering/assistant explanation, descriptive relationship history, internal
 sensitivity diagnostics and actual coverage reporting. The explicitly approved
 hierarchy-metadata correction preserves all observations and statistical results.
 
-The [current requirement matrix](docs/V2_REQUIREMENTS_VERIFICATION.md) records
-**125 fully implemented, 1 awaiting the team’s manager acceptance, and 1 pending
-hosted verification**. Current checks: **140 Python tests; 28 offline browser tests
-passed with 1 intentional skip; 1 additional real-browser AI workflow passed**.
-The [live AI report](docs/V2_LIVE_AI_VALIDATION.md) records actual GWU tests, fixes,
-usage and source/content review. Datasets, statistical results and the normal history
-database are unchanged. Team approval and hosted persistence/deployment verification
-remain separate; earlier phase reports are historical.
-
+The [Goal Prompt v2 requirement matrix](docs/V2_REQUIREMENTS_VERIFICATION.md)
+and phase reports describe the earlier implementation milestones; they are not
+proof of current hosted acceptance. Latest local regression: **277 Python tests
+passed; 58 Chrome tests passed, 1 fixture-dependent test skipped; TypeScript/Vite
+build passed**. Some report audiences still need fresh live validation, and
+Safari native print pagination remains a manual check. Private saved GWU outputs,
+notes/chat captures, databases and browser screenshots stay local rather than
+being shipped with the source.
 
 ## Install from a fresh clone
 
@@ -125,14 +142,12 @@ automatically generates real GWU details and three questions; valid caches are
 reused. Refresh deliberately requests new output. Saving a note durably appends
 it and regenerates using all current notes; exact historical snapshot restoration
 requires no provider request. Addressed status remains independent of notes/chat.
-History stays in `runtime/iq12.sqlite3`. Restart the backend after code updates.
+History stays in `runtime/local-v2/iq12.sqlite3` by default (`runtime/iq12.sqlite3` for `--original`). Restart the backend after code updates.
 
 Score Analysis initially selects All teams for the coordinator; explicit team
 links retain their scope. Lookback chooses an earlier comparison wave. Hover,
 focus or click calculation-help icons, expand Notes inside each hierarchy group,
-and inspect relationship history from a selected relationship. Coordinator
-**Coverage report** displays actual counts without a minimum target; internal
-sensitivity diagnostics do not change active qualification.
+and inspect relationship history from a selected relationship. The former sidebar Coverage Report button is removed; backend coverage evidence remains available. Internal sensitivity diagnostics do not change active qualification.
 
 For **cost-free offline browser review/testing**, use the disposable test harness
 below instead of the normal server. It explicitly disables live AI rather than
@@ -172,7 +187,9 @@ npm --prefix frontend run build
 PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -B scripts/serve_test_app.py
 
 # In another terminal: browser tests against that backend, installed Google Chrome
-IQ12_E2E_BASE_URL=http://127.0.0.1:8076 npm --prefix frontend run test:e2e
+# Serialize existing V2 views for layout tests; does not generate data or access SQLite
+.venv/bin/python -B frontend/e2e/team-performance-fixture.py /tmp/iq12-team-performance-fixture.json
+IQ12_TEAM_PERFORMANCE_FIXTURE=/tmp/iq12-team-performance-fixture.json IQ12_E2E_BASE_URL=http://127.0.0.1:8076 npm --prefix frontend run test:e2e
 ```
 
 Restart the backend after changes to Python code. API documentation is at `/api/docs`.
@@ -184,21 +201,23 @@ changes and offline/live verification results.
 
 ## Data and knowledge
 
-- `data_generation/willowmere/generate.ipynb`: standalone generation notebook; four CSVs in its `outputs/` folder.
+- `data_generation/willowmere/candidates/varied_correlations_v2/outputs/`: approved active local synthetic V2 data; provenance is in its adjacent `METHODOLOGY.json`.
+- `data_generation/willowmere/candidates/minimal_correlation_diversity/`: inactive frozen research/test inputs, never selected by normal startup.
+- `data_generation/willowmere/generate.ipynb`: standalone original generation notebook; four CSVs in its `outputs/` folder.
 - `data_generation/benchmark/generate.ipynb`: independent standalone generation notebook; four CSVs in its own `outputs/` folder.
 - `data_generation/MANIFEST.json`: provenance and SHA-256 hashes of the eight included CSVs; all reproduce byte-for-byte from the generators. They contain fictional organizations and generated respondent IDs/scores, with no real employee or patient records.
 - `scripts/generate_data.py`: generation, structural validation and reproducibility checks. **Refuses to overwrite existing CSVs.** Do not rerun to improve detection counts.
 - `scripts/coverage_report.py`: downstream analysis QA only. Writes `runtime/coverage-report.json`; never changes data.
-- `scripts/index_knowledge.py`: explicit real embedding-index build against the GWU API. **Makes billable API requests.** A fresh clone needs its own index; an existing valid index should be reused.
+- `scripts/index_knowledge.py`: explicit real embedding-index build against the GWU API. **Makes billable API requests.** Reuse the packaged `knowledge/index` for a fresh clone; rebuild only when separately authorized.
 - `scripts/verify_live_ai.py --run`: opt-in real AI integration verification. **Makes API requests.** Ordinary automated tests do not run it.
 - `scripts/verify_chat_behavior.py --run`: opt-in greeting, statistical question and follow-up verification, with a five-request cap. **Makes API requests.** It uses a temporary conversation database.
 
-Ordinary Python and browser tests do not make Azure requests. Start `./start.sh`
-before running browser tests; a cache-dependent browser check can skip on a fresh
+Ordinary Python and browser tests do not make Azure requests. Use the disposable
+`scripts/serve_test_app.py` server above for browser tests; a cache-dependent browser check can skip on a fresh
 checkout with no saved real AI generations. Do not generate real output just to
 populate that test. The development server uses a local demonstration profile
 selector; production authentication and hosting are not configured.
 
-The curated RAG manifest is in `backend/iq12/ai/rag.py`. Sources remain in their original folders. The local vector index and extracted passages are ignored runtime artifacts. Changes to source PDFs invalidate the index fingerprint. No Goal Prompt instructions or consulting-course documents are ingested as manager-facing evidence.
+The curated RAG manifest is in `backend/iq12/ai/rag.py`. Sources remain in their original folders. The validated reference-only index is packaged under `knowledge/index`; local mutable indexes and caches remain ignored runtime artifacts. Changes to source PDFs invalidate the index fingerprint. No Goal Prompt instructions or consulting-course documents are ingested as manager-facing evidence.
 
 See `docs/ASSUMPTIONS.md`, `docs/ARCHITECTURE.md` and `docs/VALIDATION.md` for policies, boundaries and verified behavior. Action Manager, forecasts, demographic analysis and production deployment are outside this implementation.

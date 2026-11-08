@@ -4,6 +4,17 @@ export const format = (n: number | null | undefined, d = 1): string => {
   const text = n.toFixed(d);
   return Number(text) === 0 ? (0).toFixed(d) : text;
 };
+export function ordinal(n: number): string {
+  if (!Number.isFinite(n)) return "—";
+  const rounded = Math.round(n), last = rounded % 100;
+  const suffix = last >= 11 && last <= 13 ? "th" : ({1:"st",2:"nd",3:"rd"}[rounded % 10] ?? "th");
+  return `${rounded}${suffix}`;
+}
+/** Count only the final retained relationships, once per stable finding ID. */
+export function displayedRelationships<T extends {id:string; displayed:boolean; type:string; questions:string[]}>(items: T[]): T[] {
+  return [...new Map(items.filter(i => i.displayed && i.type !== "Score Difference" &&
+    (i.questions.length === 2 || i.questions.length === 3)).map(i => [i.id, i])).values()];
+}
 export const technicalFormat = (n: number | null | undefined): string =>
   typeof n === "number" && Number.isFinite(n)
     ? n.toPrecision(6)
@@ -19,9 +30,9 @@ export const scoreTone = (
         ? "moderate"
         : "low";
 export const scoreColors = {
-  low: "#ad7567",
-  moderate: "#b89a5c",
-  high: "#657d59",
+  low: "#945446",
+  moderate: "#80651f",
+  high: "#4f6842",
   unavailable: "#d9ded4",
 };
 export const scoreColor = (mean: number) => scoreColors[scoreTone(mean)];
@@ -58,7 +69,7 @@ export function relationshipStyle(r: number) {
   return magnitude > 0.7
     ? { label: "Strong", color: "#526e43" }
     : magnitude >= 0.4
-      ? { label: "Moderate", color: "#997021" }
+      ? { label: "Moderate", color: "#89611b" }
       : { label: "Weak", color: "#9b5f51" };
 }
 

@@ -1,0 +1,72 @@
+{
+  "candidate": "minimal_correlation_diversity",
+  "active": false,
+  "config": {
+    "seed": 20261109,
+    "concentration": 6.0,
+    "loading_low": 0.5,
+    "loading_high": 0.98,
+    "team_logit_sd": 0.1,
+    "stable_factor": 0.82,
+    "annual_factor": 0.38,
+    "original_stable_item": 0.2,
+    "original_annual_item": 0.48,
+    "location": 0.35,
+    "population_offset_sd": 0.16,
+    "organization_offset_sd": 0.12,
+    "team_offset_sd": 0.28,
+    "annual_trend_mean": 0.015,
+    "annual_trend_sd": 0.035,
+    "annual_mean_sd": 0.1,
+    "cutpoints": [
+      -1.35,
+      -0.45,
+      0.35,
+      1.2
+    ]
+  },
+  "derived": {
+    "mu": 0.8448012464352602,
+    "original_secondary_variance": 0.04215989263985871,
+    "original_primary_variance": 0.001384625216558133,
+    "primary_variance": 0.006659528392230836,
+    "beta_alpha": 4.310015580440753,
+    "beta_beta": 1.6899844195592468,
+    "secondary_scale": 0.6725149363389464,
+    "factor_normalizer": 0.9037698822156002,
+    "stable_item_fraction": 0.14792899408284027,
+    "factor_cross_year_correlation": 0.8232125367286973,
+    "expected_global_latent_pair_mean": 0.7136891459785693,
+    "expected_global_latent_pair_sd": 0.10643059770363907,
+    "quadrature_orders": [
+      40,
+      80
+    ]
+  },
+  "rng_streams": {
+    "measurement": 100,
+    "team_parameters": 200,
+    "stable_employees": 300,
+    "annual_employees": 400,
+    "stable_item_residuals": 500,
+    "annual_item_residuals": 600,
+    "annual_means": 700
+  },
+  "canonical_order": "team_id, survey_year, respondent_id; Q00-Q12",
+  "old_answers_used": false,
+  "benchmark_used_for_generation": false,
+  "hierarchy_used": false,
+  "seed_search": false,
+  "parameter_adjustments": [],
+  "new_response_cells": 65000,
+  "software": {
+    "numpy": "2.4.6",
+    "pandas": "2.3.3"
+  },
+  "csv_sha256": {
+    "teams.csv": "12aa727155d7c9e5cfdc3fde0567be6e3843840210f86e8fbac0fa7ebce9359d",
+    "organizations.csv": "bcf9c4013a02c9ddd8366b8bdeef19ceffda5d355d2f88780aa97f960dc0b648",
+    "synthetic_engagement.csv": "5483d9011eff3fb154e279b4844ab46d11da372c751c3eefa2ca0189043724dd",
+    "questions.csv": "5d88aa7b2d258f36294c9de221ff0ff0f4656c8d0a1cbcc8b4f6c29f1c4f28bc"
+  }
+}

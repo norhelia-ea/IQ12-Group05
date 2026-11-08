@@ -45,7 +45,8 @@ def test_greeting_uses_real_provider_path_without_retrieval_or_forced_citations(
     assert len(requests) == 1  # Greeting text comes from the provider, not a canned branch.
     request = requests[0]
     assert request['input'][-1] == {'role':'user','content':'hi'}
-    assert request['instructions'] == module.CHAT_SYSTEM
+    assert request['instructions'].startswith(module.CHAT_SYSTEM)
+    assert 'REPLY_MODE: conversation' in request['instructions']
     context = json.loads(request['input'][0]['content'].split('\n',1)[1])
     assert context['selected_scope'] == {'team_id':'a','team_name':'Nursing','year':2026,'question':'Q00','detection_id':'finding','detection_type':'Score Difference'}
     schema = request['text']['format']['schema']['properties']['source_ids']
@@ -66,7 +67,7 @@ def test_statistical_question_and_followup_use_latest_message_and_scoped_history
     second = service.chat(item,'',followup)
     assert first['citations'][0]['title'] == source['title']
     assert second['citations'] == []
-    assert question in queries[0] and followup in queries[1] and question in queries[1]
+    assert len(queries) == 1 and question in queries[0]  # Rephrasing uses history, not a fresh embedding.
     turns = requests[1]['input']
     assert [m['role'] for m in turns] == ['user','user','assistant','user']
     assert turns[1]['content'] == question
