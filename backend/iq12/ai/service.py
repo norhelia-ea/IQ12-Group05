@@ -4,7 +4,7 @@ import re
 from threading import Lock
 from uuid import uuid4
 from pydantic import BaseModel, Field, ConfigDict
-from .client import azure_client, AIUnavailable, protect_text, safe_error
+from .client import azure_client, AIUnavailable, AIBusy, protect_text, safe_error
 from .rag import Retriever, filter_reference_passages
 from .quality import display_numbers, clean_chat_text, history_edit_only, question_plan, validate_question_diversity, validate_descriptive_notes, validate_evidence_language, brief_finding_request, chat_reply_instruction
 from ..config import WORDING, QUESTIONS
@@ -377,7 +377,7 @@ class AIService:
         if cached and not refresh:
             return {**cached,"cached":True}
         if not self.lock.acquire(blocking=False):
-            raise AIUnavailable("Another AI request is in progress. Please wait for it to finish.")
+            raise AIBusy("Another AI request is in progress. Please wait for it to finish.")
         try:
             # A preceding request may have populated this key before lock acquisition.
             cached = self.store.cached(key)
@@ -446,7 +446,7 @@ class AIService:
     def chat(self,item,feedback,message):
         protect_text(message)
         if not self.lock.acquire(blocking=False):
-            raise AIUnavailable("Another AI request is in progress. Please wait.")
+            raise AIBusy("Another AI request is in progress. Please wait.")
         try:
             history = self.store.history(item["team_id"],item["year"],item["id"])[-20:]
             context,sources = self.chat_context(item,feedback,message,history)

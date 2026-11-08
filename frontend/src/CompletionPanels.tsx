@@ -9,7 +9,7 @@ export function CalculationHelp({label,text}:{label:string;text:string}) {
   return <span className="calculation-help"><button type="button" aria-label={label} aria-expanded={open} title={text} onClick={()=>setOpen(!open)}>ⓘ</button><span className={open?'help-content open':'help-content'} role="tooltip">{text}</span></span>;
 }
 
-export function ScoreNotesCard({group,note,status,busy,generate}:{group:string;note?:Details;status?:{loading:boolean;error:string};busy:boolean;generate:(refresh:boolean)=>void}) {
+export function ScoreNotesCard({group,note,status,busy,generate}:{group:string;note?:Details;status?:{loading:boolean;error:string;waiting?:boolean};busy:boolean;generate:(refresh:boolean)=>void}) {
   const [expanded,setExpanded]=useState(false);
   const contentId=useId();
   useEffect(()=>setExpanded(false),[note]);
@@ -18,7 +18,7 @@ export function ScoreNotesCard({group,note,status,busy,generate}:{group:string;n
   const preview=truncated ? text.slice(0,160).replace(/\s+\S*$/,'')+'…' : text;
   const hasMore=truncated || !!note?.citations.length;
   return <div className="score-note-card"><strong>{group}</strong>
-    {status?.loading && <p role="status">Generating notes…</p>}
+    {status?.loading && <p role="status">{status.waiting ? "Waiting for another AI request to finish…" : "Generating notes…"}</p>}
     {status?.error && <p role="alert" className="ai-error">{status.error}</p>}
     {note && <><div id={contentId} className="score-note-text">{expanded ? <><p>{note.what_it_means}</p><p>{note.why_it_matters}</p>{note.potential_impact && <p>{note.potential_impact}</p>}<Sources citations={note.citations}/></> : <p className="score-note-preview">{preview}</p>}</div>{hasMore && <button className="text-button" aria-expanded={expanded} aria-controls={contentId} onClick={()=>setExpanded(!expanded)}>{expanded?'Show less':'Show more'}</button>}</>}
     <button className="text-button" disabled={busy} onClick={()=>generate(!!note)}>{note?'Refresh notes':status?.error?'Retry notes':status?.loading?'Generating notes…':'Generate notes'}</button>

@@ -11,7 +11,7 @@ from .config import ROOT, RAG_DIR, allowed_origins, secure_cookies, SESSION_COOK
 from .data import DataRepository
 from .storage import Store
 from .schemas import SessionInput, StatusInput, FeedbackInput, NoteInput, GrantInput, AIInput, ChatInput, ReportInput
-from .ai.client import AIUnavailable, protect_text
+from .ai.client import AIUnavailable, AIBusy, protect_text
 from .ai.rag import source_records
 from .ai.service import AIService, facts_for
 from .ai.daily_tip import DailyTips
@@ -42,6 +42,13 @@ async def origin_check(request: Request, call_next):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "same-origin"
     return response
+
+@app.exception_handler(AIBusy)
+async def ai_busy(request, exc):
+    # Only local admission failures carry this code. Provider/rate-limit errors
+    # retain the existing manual-retry path and are never auto-retried.
+    return JSONResponse({"detail":str(exc),"code":"ai_busy"},status_code=409,
+                        headers={"Retry-After":"2"})
 
 @app.exception_handler(AIUnavailable)
 async def ai_error(request, exc):

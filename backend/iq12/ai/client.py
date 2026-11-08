@@ -5,6 +5,10 @@ from .credentials import CredentialAccessError, credential
 class AIUnavailable(Exception):
     """Public-safe AI failure. Never includes provider bodies or headers."""
 
+class AIBusy(AIUnavailable):
+    """Local generation slot unavailable; no provider request has started."""
+
+
 def azure_client():
     if os.environ.get("IQ12_DISABLE_LIVE_AI")=="1":
         raise AIUnavailable("Live GWU requests are disabled for this local validation session. No mock response was generated.")

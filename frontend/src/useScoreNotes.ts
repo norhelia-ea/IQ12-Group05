@@ -1,9 +1,10 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {api, params} from './api';
+import {api, params, APIError} from './api';
 import {hierarchyLabel} from './presentation';
 import type {Details} from './types';
 
-type Status = {loading: boolean; error: string};
+type Status = {loading: boolean; error: string; waiting?: boolean};
+const MAX_BUSY_WAIT_MS = 120_000;
 type Question = {id: string; hierarchy: string};
 
 /** Entering Score Analysis requests all categories; the existing backend owns
@@ -25,6 +26,10 @@ export function useScoreNotes({enabled, profile, team, year, questions}: {
   const scope = `${profile}:${team}:${year}`;
   const active = useRef('');
   active.current = enabled ? scope : '';
+  useEffect(() => {
+    active.current = enabled ? scope : '';
+    return () => {active.current = '';};
+  }, [enabled, scope]);
   const queue = useRef<Promise<void>>(Promise.resolve());
   const pending = useRef(new Map<string, Promise<void>>());
   const [saved, setSaved] = useState<Record<string, Details>>({});
@@ -37,19 +42,38 @@ export function useScoreNotes({enabled, profile, team, year, questions}: {
     if (existing) return existing;
     setStates(p => ({...p, [key]: {loading: true, error: ''}}));
     const task = queue.current.then(async () => {
-      // A changed page/filter cancels queued work, not already-running requests.
-      // A late result is stored only under its original profile/team/year key.
-      if (active.current !== scope) {
-        setStates(p => ({...p, [key]: {loading: false, error: ''}}));
-        return;
-      }
-      try {
-        const result = await api<Details>('/ai/score-notes?' + params(selectedTeam, year) +
-          '&questions=' + ids.join(','), {refresh});
-        setSaved(p => ({...p, [key]: result}));
-        setStates(p => ({...p, [key]: {loading: false, error: ''}}));
-      } catch (error) {
-        setStates(p => ({...p, [key]: {loading: false, error: (error as Error).message}}));
+      let deadline: number | null = null;
+      for (;;) {
+        // Discard queued/busy work when the manager leaves or changes filters.
+        // Already-running results remain under their original scoped key.
+        if (active.current !== scope) {
+          setStates(p => ({...p, [key]: {loading: false, error: ''}}));
+          return;
+        }
+        if (deadline !== null && performance.now() >= deadline) {
+          setStates(p => ({...p, [key]: {loading: false,
+            error: 'The AI service is still busy. Please try again in a moment.'}}));
+          return;
+        }
+        try {
+          const result = await api<Details>('/ai/score-notes?' + params(selectedTeam, year) +
+            '&questions=' + ids.join(','), {refresh});
+          setSaved(p => ({...p, [key]: result}));
+          setStates(p => ({...p, [key]: {loading: false, error: ''}}));
+          return;
+        } catch (error) {
+          // This exact code means the local lock rejected admission BEFORE any
+          // GWU call. Do not repeat provider failures, rate limits or timeouts.
+          if (error instanceof APIError && error.status === 409 && error.code === 'ai_busy') {
+            deadline ??= performance.now() + MAX_BUSY_WAIT_MS;
+            setStates(p => ({...p, [key]: {loading: true, waiting: true, error: ''}}));
+            await new Promise<void>(resolve => setTimeout(resolve,
+              Math.min(error.retryAfter * 1000, Math.max(0, deadline! - performance.now()))));
+            continue;
+          }
+          setStates(p => ({...p, [key]: {loading: false, error: (error as Error).message}}));
+          return;
+        }
       }
     });
     pending.current.set(key, task);

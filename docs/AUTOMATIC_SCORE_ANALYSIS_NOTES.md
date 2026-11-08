@@ -61,3 +61,67 @@ requests are processed sequentially, and existing GWU availability/rate limits
 still apply. Errors stay visible with manual retry.
 
 The README links this behavior. No commit, push or Render deployment was performed.
+
+
+## Render fix: shared AI request contention
+
+Render's reported screenshot showed one completed category and other categories
+with “Another AI request is in progress.” Its public health endpoint confirmed
+`validated-v2` at release `e05148122f7583971f29f249606800db3574dee3`.
+
+The existing frontend queue serialized category requests only within that
+component. The cached `AIService` shares a nonblocking lock across generation and
+chat for every browser/session in the process. An outstanding detection request
+or another session can hold it. Cache hits return before the lock; uncached
+categories were rejected immediately, allowing all remaining category requests
+to fail in quick succession. This admission behavior is confirmed in code and a
+controlled HTTP regression. The screenshot alone cannot establish which request
+held the slot, or whether the completed category was cached. Different cache
+contents/concurrent activity are plausible reasons it was not seen on the Mac.
+
+### Correction
+
+- A dedicated `AIBusy` admission exception returns HTTP 409, `code: ai_busy` and
+  Retry-After 2. It is raised only before a provider request starts. Existing
+  provider/authentication/validation/rate-limit failures retain their original
+  failure handling and are not automatically repeated.
+- The shared API helper preserves safe status/code/delay metadata. Score Notes
+  waits with a visible “Waiting for another AI request to finish…” status only
+  for that exact admission response, then reattempts admission serially.
+- Waiting is bounded to two minutes per category. Expiry gives a manual retry
+  rather than an infinite loop. Leaving the page/changing filters cancels queued
+  or waiting work; already-running output remains under its original scope.
+- Existing cache rechecks coalesce requests when another generation has already
+  produced the same output. Previous notes survive failures; no SDK retry policy,
+  AI prompt, RAG source, successful output schema, statistical method or database
+  schema/history was changed.
+
+Files: `backend/iq12/ai/client.py`, `backend/iq12/ai/service.py`,
+`backend/iq12/main.py`, `frontend/src/api.ts`, `frontend/src/useScoreNotes.ts`,
+`frontend/src/CompletionPanels.tsx`, `tests/test_ai_admission.py`, and the existing
+`frontend/e2e/automatic-score-notes.spec.ts`.
+
+### Verification boundary
+
+Two focused backend tests reproduce a held global slot, verify cached reads,
+prove no provider generation occurs on rejected admission, then confirm one
+successful generation after release. They distinguish real provider failure from
+admission and cover Chat admission. Three new browser cases verify visible
+waiting and automatic completion, cancellation on team change and bounded
+waiting, in addition to the three existing automatic-notes regressions. All use
+explicit offline fixtures/disposable state; no live GWU calls or production
+records are used. The previous offline UI fixtures did not reproduce contention
+with the backend's shared lock, explaining why the original tests missed this.
+
+The user approved publishing this correction while retaining the approved V2
+configuration. The release requires another manual deploy on the existing Render
+service. No hosted post-fix success is claimed before deployment and verification.
+
+
+Final contention-fix checks: **281 Python tests passed; 68 Chrome tests passed,
+1 optional persisted-output fixture skipped; TypeScript/Vite build passed**.
+All six automatic-notes browser cases passed, including the three contention
+regressions. Credential-pattern scan of the nine changed files found no matches.
+Those tests involved no production post-fix execution or new GWU call. The
+subsequent approved GitHub publication does not itself complete the manual Render
+deployment; the handoff supplies the actual pushed commit.
