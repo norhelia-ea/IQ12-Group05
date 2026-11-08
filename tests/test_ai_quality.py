@@ -57,17 +57,61 @@ def test_detection_specific_purposes_without_fixed_pair_rotation(type_):
     assert all('required_themes' not in p for p in plan)
 
 
-def test_semantic_paraphrases_and_three_identical_purposes_fail_without_replacement():
+def test_semantic_paraphrases_fail_without_replacement():
     a='What recent experience of recognition and care stands out to you?'
     b='Which recent experience of praise and caring stands out to you?'
     assert questions_redundant(a,b)
     with pytest.raises(AIUnavailable,match='repeated'):
         validate_question_diversity([a,b,'What would you want your manager to understand?'])
-    with pytest.raises(AIUnavailable,match='distinct conversational purposes'):
-        validate_question_diversity(['What recent recognition moment do you remember?',
-            'Describe your experience of quality at work?', 'When did you notice learning opportunities?'])
     validate_question_diversity([a,'When is your experience of recognition and care different?',
         'What valued practice involving recognition and care would you keep?'])
+
+
+def test_keyword_collision_does_not_reject_distinct_employee_requests():
+    # All three are labelled priority because of 'would', despite distinct
+    # experience / exception / practical-priority requests about Q01 and Q04.
+    from iq12.ai.quality import question_purpose
+    questions=[
+        'What would you say a typical day feels like regarding clear expectations and recognition?',
+        'Which unusual day would you highlight concerning expectations and recognition?',
+        'What would you want your manager to understand about expectations and recognition?']
+    assert [question_purpose(q) for q in questions]==['priority']*3
+    validate_question_diversity(questions)
+
+
+def test_duplicate_questions_still_reject_without_mutating_input():
+    questions=['What recent experience of recognition and care stands out to you?']*3
+    before=list(questions)
+    with pytest.raises(AIUnavailable,match='repeated'):
+        validate_question_diversity(questions)
+    assert questions==before
+
+
+def test_details_endpoint_accepts_keyword_collision_and_preserves_snapshot_on_duplicates(flow,monkeypatch):
+    c,q,store,service,calls,control=flow
+    questions=[
+        'What would you say a typical day feels like regarding expectations and recognition?',
+        'Which unusual day would you highlight concerning expectations and recognition?',
+        'What would you want your manager to understand about expectations and recognition?']
+    output=dict(what_it_means='The supplied finding describes average ratings.',
+        why_it_matters='Listening can clarify individual experiences.',
+        potential_impact='A conversation may clarify the context.',
+        questions=questions,source_ids=['fixture-p2-c0'])
+    requests=[]
+    def create(**kwargs):
+        requests.append(kwargs)
+        return SimpleNamespace(status='completed',output_text=json.dumps(output))
+    monkeypatch.setattr(module,'azure_client',lambda:SimpleNamespace(responses=SimpleNamespace(create=create),close=lambda:None))
+    accepted=generate(c,q)
+    assert accepted.status_code==200
+    saved=accepted.json()
+    assert saved['questions']==questions and saved['what_it_means']==output['what_it_means']
+    assert generate(c,q).json()['cached'] is True and len(requests)==1
+    output['questions']=[questions[0]]*3
+    assert generate(c,q,True).status_code==503
+    assert len(requests)==2  # No automatic provider retry.
+    assert store.snapshot(q['team_id'],q['year'],q['finding_id'],saved['snapshot_id'])['details']==saved
+    assert c.get('/api/ai/details/cached',params=q).json()['details']['snapshot_id']==saved['snapshot_id']
 
 
 def test_bibliography_continuation_excluded_with_its_whole_page():

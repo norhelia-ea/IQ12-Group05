@@ -123,12 +123,18 @@ def questions_redundant(a,b):
 
 
 def validate_question_diversity(questions,*,descriptive=False):
+    """Reject evidenced repetition, not an uncertain keyword classification.
+
+    Purpose labels guide generation and similarity checks. They are not a
+    semantic proof: e.g. 'would' can occur in an experience, exception or
+    practical-priority question. Rejecting equal labels alone blocked the whole
+    details response even when the questions requested different information.
+    Keep the detection-specific purpose plan in the prompt and fail closed on
+    actual duplicate/paraphrase evidence below; never rewrite generated text.
+    """
     for a,b in combinations(questions,2):
         if questions_redundant(a,b):
             raise AIUnavailable('The AI questions repeated the same conversational purpose or meaning. Previous output was preserved; no automatic retry was made.')
-    purposes=[question_purpose(q) for q in questions]
-    if not descriptive and all(purposes) and len(set(purposes))!=3:
-        raise AIUnavailable('The AI questions did not provide three distinct conversational purposes. Previous output was preserved; no automatic retry was made.')
 
 
 def validate_descriptive_notes(prose):
