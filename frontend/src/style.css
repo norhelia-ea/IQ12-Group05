@@ -2888,6 +2888,46 @@ button:focus-visible, a:focus-visible, select:focus-visible, textarea:focus-visi
 .mini-trend { flex: 1 1 12rem; }
 .text-button { max-width: 100%; min-width: 0; white-space: normal; overflow-wrap: anywhere; flex-wrap: wrap; }
 .section-overline { flex-wrap: wrap; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+
+/* IQ12 Updates 2.0: focused presentation and workflow refinements. */
+.result-tabs { display:flex; flex-wrap:wrap; gap:.4rem; justify-content:flex-end; }
+.results-header { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; }
+.results-header > div:first-child { min-width:0; }
+.result-tabs button { border:1px solid #65735b; border-radius:.3rem; background:#fdfcf8; color:#4e623f; padding:.55rem .75rem; font-weight:600; }
+.result-tabs button[aria-selected="true"] { background:#536747; color:#fff; }
+.last-detections { margin-top:1.25rem; }
+.relationship-presence { max-width:min(38rem,100%); text-align:right; color:#59634f; font-size:.875rem; line-height:1.45; white-space:nowrap; }
+.relationship-presence .year-link { border:0; background:transparent; color:#4e623f; padding:0; text-decoration:underline; font:inherit; }
+.relationship-presence .year-link:disabled { color:#59634f; text-decoration:none; opacity:1; }
+.hierarchy-notes { margin-top:1.25rem; }
+.overall-satisfaction-note { margin-bottom:1rem; }
+.overall-satisfaction-note .score-note-card { border:1px solid var(--line); border-radius:.5rem; padding:1rem; }
+.hierarchy-notes-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(18rem,100%),1fr)); gap:1rem; }
+.hierarchy-notes-grid .score-note-card { border:1px solid var(--line); border-radius:.5rem; padding:1rem; min-width:0; }
+.score-note-text.collapsed .score-note-preview { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:5; overflow:hidden; }
+.view-details-button { min-height:2.6rem; padding:.65rem .8rem; }
+.quick-understand { align-self:flex-start; display:inline-flex; align-items:center; gap:.4rem; border:1px solid #dbe2d0; color:#536747; background:#fafbf6; border-radius:.3rem; padding:.55rem .7rem; }
+.chat-alert { display:flex; align-items:center; gap:.75rem; width:100%; padding:.9rem 1rem; border:1px solid; border-radius:.5rem; overflow-wrap:anywhere; }
+.chat-alert > span { flex:1; min-width:0; }
+.chat-alert > div { display:flex; align-items:center; flex-wrap:wrap; gap:.5rem; }
+.chat-alert-error { background:#f8eee7; color:#8c5543; border-color:#e9d6c7; }
+.chat-alert-info { background:#f5f0df; color:#5f664d; border-color:#e4dcc1; }
+.chat-panel h3 sup { font-size:.62em; position:relative; top:-.45em; margin-left:.08em; }
+.question-selector .section-header h3,
+.details-panel .section-header h3,
+.suggestions-panel .section-header h3,
+.chat-panel .section-header h3 { font-size:.875rem; text-transform:uppercase; letter-spacing:.08em; color:#59634f; }
+.percentile-ring { width:6rem; height:6rem; font-size:clamp(1.35rem,2vw,1.6rem); }
+.percentile-ring .percentile-value { max-width:4.8rem; text-align:center; }
+.dotplot-legend .dotplot-clear-all { color:#536846; font-weight:600; }
+@media (max-width:600px) {
+  .results-header { grid-template-columns:1fr; }
+  .relationship-presence { text-align:left; white-space:normal; }
+  .chat-alert { align-items:flex-start; flex-wrap:wrap; }
+  .chat-alert > div { width:100%; }
+  .result-tabs { justify-content:flex-start; }
+  .view-details-button { width:100%; }
+}
 .comparison-grid { grid-template-columns: minmax(0,1fr) minmax(0,1.1fr) minmax(0,1fr) minmax(0,2fr); }
 .comparison-grid > * { min-width: 0; max-width: 100%; }
 .metric-label { white-space: normal; overflow-wrap: anywhere; }

@@ -99,6 +99,15 @@ def qualifies(item):
     # Connected candidates already pass all direction, Welch and edge gates.
     if item["type"].startswith("Connected"):
         return True
+    if item["type"] == "Unique Relationship" and len(item.get("questions", [])) == 3:
+        edges = item["edges"]
+        differences = [e.get("difference") for e in edges]
+        return (len(edges) == 3
+                and all(e.get("bh_adjusted_p_value") is not None
+                        and np.isfinite(e["bh_adjusted_p_value"])
+                        and 0 <= e["bh_adjusted_p_value"] <= ALPHA for e in edges)
+                and all(d is not None and np.isfinite(d) for d in differences)
+                and (all(d > 0 for d in differences) or all(d < 0 for d in differences)))
     p = item.get("bh_adjusted_p_value") if item["type"] == "Unique Relationship" and getattr(QUALIFICATION_POLICY,"unique_adjustment",None)=="BH" else item["p_value"]
     return p is not None and np.isfinite(p) and 0 <= p <= ALPHA
 
@@ -110,7 +119,7 @@ def prepare_fisher_evidence(items):
     """
     if getattr(QUALIFICATION_POLICY,"unique_adjustment",None)!="BH":
         return
-    unique = [i for i in items if i["type"] == "Unique Relationship"]
+    unique = [i for i in items if i["type"] == "Unique Relationship" and len(i["questions"]) == 2]
     if len(unique)!=78:
         raise ValueError("BH qualification requires all 78 evaluable Fisher comparisons")
     adjusted = false_discovery_control([i["p_value"] for i in unique],method="bh")
@@ -118,6 +127,36 @@ def prepare_fisher_evidence(items):
         item.update(raw_fisher_p_value=item["p_value"],bh_adjusted_p_value=float(p),bh_family_size=78,
                     qualification_method="within-team/year BH-FDR q <= 0.05")
         item["edges"][0].update(raw_fisher_p_value=item["p_value"],bh_adjusted_p_value=float(p),bh_family_size=78)
+
+
+def add_unique_trios(items):
+    """Group the already-adjusted 78 pair tests; never add tests to the BH family.
+
+    This is a conjunction of three pairwise findings, not a joint Fisher test.
+    Original-profile behavior and all existing pair identities remain unchanged.
+    """
+    if getattr(QUALIFICATION_POLICY, "unique_adjustment", None) != "BH":
+        return
+    pairs = {tuple(i["questions"]): i for i in items
+             if i["type"] == "Unique Relationship" and len(i["questions"]) == 2 and qualifies(i)}
+    existing = {i["id"] for i in items}
+    for qs in combinations(QUESTIONS, 3):
+        members = [pairs.get(pair) for pair in combinations(qs, 2)]
+        if not all(members):
+            continue
+        first = members[0]
+        trio = {"id": detection_id(first["team_id"], first["year"], "Unique Relationship", qs),
+                "type": "Unique Relationship", "questions": list(qs),
+                "team_id": first["team_id"], "year": first["year"],
+                "edges": [dict(i["edges"][0]) for i in members],
+                "scores": {q: next(i["scores"][q] for i in members if q in i["scores"]) for q in qs},
+                "p_value": None, "bh_family_size": 78,
+                "qualification_method": "All three pairwise BH-adjusted p <= 0.05; same benchmark-relative direction",
+                "constituent_pair_ids": [i["id"] for i in members]}
+        if qualifies(trio) and trio["id"] not in existing:
+            trio["relationship_direction"] = "higher" if trio["edges"][0]["difference"] > 0 else "lower"
+            items.append(trio)
+            existing.add(trio["id"])
 
 
 def coverage(items):
@@ -160,10 +199,17 @@ def map_issues(items):
         elif item["type"] == "Unique Relationship":
             # Every edge of a qualifying trio is a qualifying Connected pair.
             # Include trios defensively so a suppressed pair cannot reappear.
-            parents = {rep for c in connected if set(item["questions"]) <= set(c["questions"])
+            parents = {rep for c in connected if len(set(item["questions"]) & set(c["questions"])) >= 2
                        for rep in (representatives[c["id"]] or (c["id"],))}
             if parents:
                 hidden[item["id"]] = ("connected_precedence", tuple(sorted(parents)))
+    unique_trios = [i for i in items if i["type"] == "Unique Relationship"
+                    and len(i["questions"]) == 3 and i["id"] not in hidden]
+    for item in items:
+        if item["type"] == "Unique Relationship" and len(item["questions"]) == 2 and item["id"] not in hidden:
+            parents = tuple(sorted(t["id"] for t in unique_trios if set(item["questions"]) <= set(t["questions"])))
+            if parents:
+                hidden[item["id"]] = ("contained_unique_pair", parents)
     displayed_relationships = [i for i in items if i["type"] != "Score Difference" and i["id"] not in hidden]
     result = []
     for item in items:
@@ -183,6 +229,7 @@ def map_issues(items):
 def analyze(team, benchmark, team_id, year):
     items, scores, correlations = candidates(team, benchmark, team_id, year)
     prepare_fisher_evidence(items)
+    add_unique_trios(items)
     alpha, ladder, shortfall = choose_tier(items)
     selected = [i for i in items if qualifies(i)]
     for item in selected:

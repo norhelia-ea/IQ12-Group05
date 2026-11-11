@@ -179,9 +179,13 @@ def relationship_history(team_id:str,finding_id:str,year:int=Query(ge=2022,le=20
             rb=float(benchmark_r[QUESTIONS.index(a),QUESTIONS.index(b)])
             edges.append({'a':a,'b':b,'team_r':rt if np.isfinite(rt) else None,
                           'benchmark_r':rb if np.isfinite(rb) else None})
-        result.append({'year':wave,'edges':edges})
+        historical=next((candidate for candidate in repository().analysis(team_id,wave)["inventory"]
+                         if candidate["displayed"] and candidate["type"]==item["type"]
+                         and candidate["questions"]==item["questions"]),None)
+        result.append({'year':wave,'edges':edges,'present':historical is not None,
+                       'finding_id':historical['id'] if historical else None})
     return {'team_id':team_id,'selected_year':year,'questions':item['questions'],
-            'history':result,'description':'Descriptive same-year correlations; not a historical qualification or completion claim.'}
+            'history':result,'description':'Years in which the same displayed detection type and question set is present.'}
 
 @app.get("/api/coverage")
 def coverage_report(person=Depends(profile)):
@@ -278,7 +282,8 @@ def details(body:AIInput,team_id:str,finding_id:str,year:int=Query(ge=2022,le=20
     if not item["displayed"]:
         raise HTTPException(409,"This finding is preserved internally but is not displayed")
     feedback,note_ids=store().note_context(team_id,year,item["id"])
-    item={**item,"team_name":next(t['team_name'] for t in repository().teams if t['team_id']==team_id)}
+    item={**item,"team_name":next(t['team_name'] for t in repository().teams if t['team_id']==team_id),
+          "benchmark_label":repository().benchmark_label}
     result=ai().generate(item,feedback,body.refresh,note_ids=note_ids)
     if not result.get("cached"):
         store().record_activity(item["id"],team_id,year,"refresh" if body.refresh else "generation",person)
@@ -292,6 +297,14 @@ def cached_details(team_id:str,finding_id:str,year:int=Query(ge=2022,le=2026),pe
         saved=ai().cached_details(item,feedback,note_ids=note_ids)
     except AIUnavailable:
         saved=None
+    # A generations-cache payload can outlive its immutable snapshot after a
+    # runtime database reset. Never hand a stale snapshot identifier back to
+    # the browser: it would make the next chat request fail even though chat
+    # can safely continue from the finding itself.
+    if saved is not None:
+        saved_id=saved.get("snapshot_id")
+        if not saved_id or store().snapshot(team_id,year,item["id"],str(saved_id)) is None:
+            saved=None
     previous=store().snapshot(team_id,year,item["id"])
     previous_details=previous["details"] if previous else None
     if saved is None and previous_details is None:
@@ -300,6 +313,9 @@ def cached_details(team_id:str,finding_id:str,year:int=Query(ge=2022,le=2026),pe
         old_feedback=store().detection_states(team_id,year).get(item["id"],{}).get("feedback","")
         try:
             previous_details=ai().cached_details(item,old_feedback,prompt_version="2")
+            if previous_details is not None:
+                previous_details={key:value for key,value in previous_details.items()
+                                  if key not in {"snapshot_id","finding_id"}}
         except AIUnavailable:
             pass
     return {"available":saved is not None,"details":saved,"previous_details":previous_details}
@@ -309,6 +325,17 @@ def notes(team_id:str,finding_id:str,year:int=Query(ge=2022,le=2026),person=Depe
     item=finding(team_id,year,finding_id,person)
     previous=store().detection_states(team_id,year).get(item["id"],{})
     return {"notes":store().notes(team_id,year,item["id"]),"preserved_feedback":previous if previous.get("feedback") else None}
+
+@app.get("/api/notes/contained-pairs")
+def contained_pair_history(team_id:str,finding_id:str,year:int=Query(ge=2022,le=2026),person=Depends(profile)):
+    item=finding(team_id,year,finding_id,person)
+    if item["type"] != "Unique Relationship" or len(item["questions"]) != 3 or not item["displayed"]:
+        raise HTTPException(400,"Select a displayed three-question Unique Relationship")
+    pairs=[i for i in repository().analysis(team_id,year)["inventory"]
+           if i["type"]=="Unique Relationship" and len(i["questions"])==2
+           and finding_id in i["represented_by_ids"]]
+    return {"pairs":[{"id":pair["id"],"questions":pair["questions"],
+                       **store().preserved_pair_history(team_id,year,pair["id"])} for pair in pairs]}
 
 @app.post("/api/notes")
 def save_note(body:NoteInput,team_id:str,finding_id:str,year:int=Query(ge=2022,le=2026),person=Depends(profile)):
@@ -329,7 +356,12 @@ def snapshot(snapshot_id:str,team_id:str,finding_id:str,year:int=Query(ge=2022,l
     finding(team_id,year,finding_id,person)
     saved=store().snapshot(team_id,year,finding_id,snapshot_id)
     if not saved:
-        raise HTTPException(404,"No saved AI snapshot exists for this detection")
+        saved=store().snapshot(team_id,year,finding_id)
+        if not saved:
+            raise HTTPException(404,"No saved AI details are available for this finding")
+        saved={**saved,"context_notice":"That earlier version of the details is no longer available; showing the latest."}
+    else:
+        saved={**saved,"context_notice":None}
     return saved
 
 @app.get("/api/ai/history")
@@ -342,20 +374,25 @@ def chat(body:ChatInput,team_id:str,finding_id:str,year:int=Query(ge=2022,le=202
     item=finding(team_id,year,finding_id,person)
     if not body.message.strip():
         raise HTTPException(422,"Enter a message")
-    if body.question is not None and body.question not in item['questions']:
-        raise HTTPException(400,"The selected question does not belong to this detection")
-    item = {**item, 'selected_question': body.question or item['questions'][0],
+    selected_question=body.question if body.question in item['questions'] else item['questions'][0]
+    item = {**item, 'selected_question': selected_question,
             'team_name': next(t['team_name'] for t in repository().teams if t['team_id'] == team_id)}
+    context_notice=None
     if body.snapshot_id is not None:
         displayed=store().snapshot(team_id,year,item['id'],str(body.snapshot_id))
         if displayed is None:
-            raise HTTPException(404,"The displayed AI snapshot is unavailable for this detection")
-        item['displayed_ai']={"snapshot_id":displayed["snapshot_id"],"note_ids":displayed["note_ids"],
-                              "details":displayed["details"]}
+            displayed=store().snapshot(team_id,year,item['id'])
+            if displayed is None:
+                context_notice="The detection details on screen were out of date, so IQ12 answered using the current statistical finding without saved details."
+            else:
+                context_notice="The detection details on screen were out of date, so IQ12 answered using the latest saved details for this finding."
+        if displayed is not None:
+            item['displayed_ai']={"snapshot_id":displayed["snapshot_id"],"note_ids":displayed["note_ids"],
+                                  "details":displayed["details"]}
     feedback,_=store().note_context(team_id,year,item["id"])
     result=ai().chat(item,feedback,body.message)
     store().record_activity(item["id"],team_id,year,"chat",person)
-    return result
+    return {**result,"context_notice":context_notice}
 
 @app.post("/api/ai/score-notes")
 def score_notes(body:AIInput,team_id:str,questions:str,year:int=Query(ge=2022,le=2026),person=Depends(profile)):

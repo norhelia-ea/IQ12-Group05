@@ -21,13 +21,17 @@ def isolated_app(port=8076):
     import iq12.ai.rag as rag
     import iq12.ai.reports as report_ai
     from iq12.ai.client import AIUnavailable
+    from iq12.config import RUNTIME
     from iq12.storage import Store
     from fastapi.routing import APIRoute
     originals=(main.store,client.credential,client.azure_client,service.azure_client,rag.azure_client,report_ai.azure_client)
     old_origin=os.environ.get('APP_ORIGIN')
     def forbidden(*args,**kwargs):
         raise AIUnavailable('Live Azure is disabled in this disposable test server.')
-    with tempfile.TemporaryDirectory(prefix='iq12-browser-') as folder:
+    # V2 Store permits SQLite files only below its isolated runtime root.
+    # This temporary subdirectory is removed when the test server stops.
+    RUNTIME.mkdir(parents=True,exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='iq12-browser-',dir=RUNTIME) as folder:
         store=Store(Path(folder)/'test.sqlite3')
         main.store=lambda:store
         client.credential=lambda:None

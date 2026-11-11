@@ -30,7 +30,7 @@ def test_identity_preserves_existing_format_and_ignores_question_order():
 
 @pytest.mark.parametrize("kind,qs", [
     ("Score Difference", ["Q01", "Q02"]), ("Unique Relationship", ["Q01"]),
-    ("Unique Relationship", ["Q01", "Q02", "Q03"]),
+    ("Unique Relationship", ["Q01", "Q02", "Q03", "Q04"]),
     ("Connected Weakness", ["Q01", "Q01"]), ("Connected Strength", ["Q13", "Q02"]),
 ])
 def test_invalid_identity_is_rejected(kind, qs):

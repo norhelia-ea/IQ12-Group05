@@ -1,6 +1,7 @@
 import pytest
 from pydantic import ValidationError
 from iq12.ai.service import GeneratedDetails, facts_for, response_format
+from iq12.ai.model import GENERATION_MODEL
 from iq12.ai.rag import extract_chunks, source_records
 
 def test_exactly_three_suggestions_contract():
@@ -41,7 +42,7 @@ def test_cached_generation_needs_no_live_client(tmp_path,monkeypatch):
     service.retriever.loaded=True
     service.retriever.fingerprint='fixture-corpus'
     from iq12.contracts import V2_POLICY_VERSION
-    key=hashlib.sha256(json.dumps({'facts':facts_for(item),'feedback':'','corpus':'fixture-corpus','prompt_version':module.DETAILS_PROMPT_VERSION,'model':'gpt-5-mini','qualification_policy':V2_POLICY_VERSION},sort_keys=True).encode()).hexdigest()
+    key=hashlib.sha256(json.dumps({'facts':facts_for(item),'feedback':'','corpus':'fixture-corpus','prompt_version':module.DETAILS_PROMPT_VERSION,'model':GENERATION_MODEL,'qualification_policy':V2_POLICY_VERSION},sort_keys=True).encode()).hexdigest()
     payload={'what_it_means':'Offline test cache fixture','questions':['A?','B?','C?']}
     service.store.save_generation(key,'a',2026,'x',payload)
     def forbidden():raise AssertionError('Cached generation must not construct a network client')
@@ -81,6 +82,27 @@ def test_v1_cache_is_preserved_but_not_presented_as_v2_output(tmp_path, monkeypa
     monkeypatch.setattr(module, 'azure_client', forbidden)
     assert service.cached_details(item,'') is None
     assert service.store.cached(old_key)==old_output
+
+
+def test_same_prompt_mini_cache_is_preserved_but_not_reused_as_gpt54(tmp_path, monkeypatch):
+    import hashlib,json
+    from iq12.storage import Store
+    from iq12.ai.service import AIService
+    import iq12.ai.service as module
+    from iq12.contracts import V2_POLICY_VERSION
+    item={'id':'x','type':'Score Difference','team_id':'a','year':2026,'questions':['Q00'],'edges':[],
+          'scores':{'Q00':{'team_mean':3,'benchmark_mean':4,'gap':-1,'team_n':50,'benchmark_n':20000}}}
+    service=AIService(Store(tmp_path/'model-cache.sqlite3'))
+    service.retriever.loaded=True
+    service.retriever.fingerprint='fixture-corpus'
+    mini_key=hashlib.sha256(json.dumps({'facts':facts_for(item),'feedback':'','corpus':'fixture-corpus',
+        'prompt_version':module.DETAILS_PROMPT_VERSION,'model':'gpt-5-mini',
+        'qualification_policy':V2_POLICY_VERSION},sort_keys=True).encode()).hexdigest()
+    old_output={'what_it_means':'Historical mini output','questions':['A?','B?','C?'],'model':'gpt-5-mini'}
+    service.store.save_generation(mini_key,'a',2026,'x',old_output)
+    monkeypatch.setattr(module,'azure_client',lambda:(_ for _ in ()).throw(AssertionError('No provider expected')))
+    assert service.cached_details(item,'') is None
+    assert service.store.cached(mini_key)==old_output
 
 def test_legacy_chat_history_is_preserved_and_presented_without_network(tmp_path, monkeypatch):
     import sqlite3
@@ -144,8 +166,9 @@ def test_chat_presents_metadata_and_persists_citations_without_changing_provider
     result = service.chat({'team_id':'a','year':2026,'id':'finding'}, '', 'How can I begin?')
     assert result['answer'] == 'Ask about different experiences.\n\nSources: Gallup: Team Conversations · p. 2'
     assert result['citations'] == [source]
+    assert result['model'] == GENERATION_MODEL
     persisted = store.history('a',2026,'finding')
     assert persisted[-1]['content'] == raw_answer
     assert persisted[-1]['citations'] == [source]
-    assert len(requests) == 1 and requests[0]['model'] == 'gpt-5-mini'
+    assert len(requests) == 1 and requests[0]['model'] == GENERATION_MODEL
     assert requests[0]['max_output_tokens'] == 3000

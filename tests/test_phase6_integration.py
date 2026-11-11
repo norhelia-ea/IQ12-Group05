@@ -7,7 +7,7 @@ from test_v2_notes import flow, generate, add_note
 from test_chat import conversation
 
 
-def test_chat_receives_exact_displayed_snapshot_and_rejects_wrong_scope(flow, monkeypatch):
+def test_chat_receives_exact_displayed_snapshot_and_falls_back_from_wrong_scope(flow, monkeypatch):
     c,q,store,service,calls,_=flow
     original=generate(c,q).json()
     add_note(c,q,'Later context must not overwrite the displayed historical question.')
@@ -22,11 +22,38 @@ def test_chat_receives_exact_displayed_snapshot_and_rejects_wrong_scope(flow, mo
     assert response.status_code==200
     assert captured[0]['displayed_ai']['details']==original
     assert captured[0]['displayed_ai']['details']['questions']!=newer['questions']
-    assert c.post('/api/ai/chat',params=q,json={'message':'hi','snapshot_id':str(uuid4())}).status_code==404
+    stale=c.post('/api/ai/chat',params=q,json={'message':'hi','snapshot_id':str(uuid4())})
+    assert stale.status_code==200 and stale.json()['context_notice']
     other={**q,'finding_id':next(i['id'] for i in c.get('/api/analysis',params=q).json()['inventory'] if i['displayed'] and i['id']!=q['finding_id'])}
-    assert c.post('/api/ai/chat',params=other,json={'message':'hi','snapshot_id':original['snapshot_id']}).status_code==404
-    assert len(captured)==1 and len(calls)==2
+    mismatch=c.post('/api/ai/chat',params=other,json={'message':'hi','snapshot_id':original['snapshot_id']})
+    assert mismatch.status_code==200 and mismatch.json()['context_notice']
+    assert len(captured)==3 and len(calls)==2
     assert store.snapshot(q['team_id'],q['year'],q['finding_id'],original['snapshot_id'])['details']==original
+
+
+def test_chat_survives_runtime_snapshot_reset_and_invalid_selected_question(flow, monkeypatch):
+    c,q,store,service,_,_=flow
+    original=generate(c,q).json()
+    captured=[]
+    monkeypatch.setattr(service,'chat',lambda item,feedback,message:captured.append(item) or {'answer':'Safe fallback reply','citations':[]})
+    with store.db() as db:
+        db.execute('DELETE FROM ai_snapshots_v2 WHERE team_id=? AND year=? AND finding_id=?',(q['team_id'],q['year'],q['finding_id']))
+    response=c.post('/api/ai/chat',params=q,json={'message':'Help me understand this.','question':'Q12','snapshot_id':original['snapshot_id']})
+    assert response.status_code==200
+    assert response.json()['context_notice'] and 'without saved details' in response.json()['context_notice']
+    assert captured[0]['selected_question']=='Q00'
+    assert 'displayed_ai' not in captured[0]
+
+
+def test_cached_details_never_returns_orphaned_snapshot_identifier(flow):
+    c,q,store,_,_,_=flow
+    original=generate(c,q).json()
+    with store.db() as db:
+        db.execute('DELETE FROM ai_snapshots_v2 WHERE snapshot_id=?',(original['snapshot_id'],))
+    response=c.get('/api/ai/details/cached',params=q)
+    assert response.status_code==200
+    payload=response.json()
+    assert payload['available'] is False and payload['details'] is None
 
 
 def test_chat_provider_context_preserves_ordered_displayed_suggestions(conversation):
@@ -88,7 +115,8 @@ def test_detail_prompt_distinguishes_methodology_and_question_intent(flow):
     instructions=calls[0]['instructions']
     assert 'does NOT require a stronger' in instructions
     assert 'Score Analysis: descriptive' in instructions
-    assert 'EACH question must connect at least TWO' in instructions and 'NOT inherently good/bad' in instructions
+    assert 'All three\nquestions must test different plausible workplace mechanisms' in instructions and 'NOT inherently good/bad' in instructions
+    assert 'Do not force every question to mention\nevery item' in instructions
     context=json.loads(calls[0]['input'].split('\nReturn ')[0])
     assert context['team_name']=='Nursing'
     # This checks the request contract, not the semantic quality of a real future output.

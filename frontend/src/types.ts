@@ -147,6 +147,7 @@ export type AISnapshot = {
   prompt_version: string;
   corpus_fingerprint: string;
   details: Details;
+  context_notice?: string | null;
 };
 export type Message = {
   id?: number;

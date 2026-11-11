@@ -25,19 +25,18 @@ test('Score Analysis defaults to all teams, compares selected history, and expos
   await expect(page.getByLabel('Team',{exact:true})).toHaveValue('WH-O01-T04');
 });
 
-test('Notes span hierarchy rows and expand in normal table flow',async({page})=>{
+test('Four hierarchy note panels expand independently below the survey table',async({page})=>{
   await page.route(/\/api\/ai\/score-notes\?/,route=>route.fulfill({json:{...detailsFixture(),what_it_means:'Explicit offline browser fixture. '.repeat(35)}}));
   await page.goto('/');
   await page.getByRole('button',{name:'Score Analysis',exact:true}).click();
-  const cells=page.locator('.group-notes-cell');
-  await expect(cells).toHaveCount(5);
-  expect(await cells.evaluateAll(xs=>xs.map(x=>x.getAttribute('rowspan')))).toEqual(['1','2','4','4','2']);
-  const card=page.locator('.notes-grid > div').nth(2);
-  const before=await card.evaluate(el=>el.closest('tr')!.getBoundingClientRect().height);
+  const cells=page.locator('.hierarchy-notes-grid .score-note-card');
+  await expect(cells).toHaveCount(4);
+  const card=cells.nth(2);
+  const before=await card.evaluate(el=>el.getBoundingClientRect().height);
   await expect(card.getByRole('button',{name:'Show more'})).toBeVisible();
   await card.getByRole('button',{name:'Show more'}).click();
   await expect(card).toContainText('Explicit offline browser fixture.');
-  expect(await card.evaluate(el=>el.closest('tr')!.getBoundingClientRect().height)).toBeGreaterThan(before);
+  expect(await card.evaluate(el=>el.getBoundingClientRect().height)).toBeGreaterThan(before);
   await card.getByRole('button',{name:'Show less'}).click();
   await expect(card.getByRole('button',{name:'Show more'})).toBeVisible();
 });
@@ -55,18 +54,17 @@ test('Home team filtering, About the Assistant, and complete coverage remain off
   await expect(page.getByRole('button',{name:'Coverage report',exact:true})).toHaveCount(0);
   const coverage=await(await page.request.get('/api/coverage')).json();
   const profile=await(await page.request.get('/api/health')).json();
-  expect(coverage.summary.raw_detection_records).toBe(profile.local_profile==='validated-v2'?1283:1517);
+  expect(coverage.summary.raw_detection_records).toBe(profile.local_profile==='validated-v2'?1740:1517);
   expect(coverage.runs).toHaveLength(55);
   expect(aiRequests).toEqual([]);
 });
 
-test('relationship history and internal sensitivity preserve the selected finding',async({page})=>{
+test('detection presence and internal sensitivity preserve the selected finding',async({page})=>{
   await page.goto('/');
   await expect(page.getByRole('heading',{name:'Exploring Q00'})).toBeVisible();
   await page.getByRole('button',{name:'Next pattern',exact:true}).click();
-  await page.locator('.relationship-history summary').click();
-  await expect(page.locator('.relationship-history tbody tr')).toHaveCount(5);
-  await page.getByRole('button',{name:'View internal statistical evidence'}).click();
+  await expect(page.locator('.relationship-presence')).toContainText('Detection was present in');
+  await page.getByRole('button',{name:'View statistical evidence'}).click();
   const modal=page.getByRole('dialog');
   const profile=await(await page.request.get('/api/health')).json();
   if(profile.local_profile==='validated-v2'){

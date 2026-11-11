@@ -24,6 +24,7 @@ def main():
     sys.path[:0] = [str(ROOT / 'backend'), str(ROOT)]
     from openai import DefaultHttpxClient
     from iq12.ai.service import AIService
+    from iq12.ai.model import GENERATION_MODEL
     from iq12.data import DataRepository
     from iq12.storage import Store
 
@@ -38,7 +39,7 @@ def main():
         record['http_status'] = response.status_code
         return response
 
-    report = {'resource':'gw-sb-05', 'model':'gpt-5-mini', 'automatic_retries':False,
+    report = {'resource':'gw-sb-05', 'model':GENERATION_MODEL, 'automatic_retries':False,
               'temporary_conversation':True, 'checks':{}, 'provider_requests':calls}
     DefaultHttpxClient.send = bounded_send
     phase = 'data_preflight'

@@ -209,3 +209,52 @@ test("a pending chat reply cannot appear under a newly selected team", async ({
   );
   await expect(page.locator(".chat-message.assistant")).toHaveCount(0);
 });
+
+for (const scenario of [
+  {name:"session",status:401,detail:"Select a manager profile",message:"Your session ended"},
+  {name:"provider",status:503,detail:"The chat response failed validation",message:"couldn't produce a reliable answer"},
+  {name:"finding",status:404,detail:"Finding not found for this team and year",message:"no longer shown"},
+  {name:"gateway",status:502,detail:"",message:"couldn't reach the server",html:true},
+] as const) {
+  test(`chat ${scenario.name} failure stays beside the chat and preserves text`,async({page})=>{
+    await page.route(/\/api\/ai\/history\?/,route=>route.fulfill({json:[]}));
+    await page.route(/\/api\/ai\/chat\?/,route=>scenario.html
+      ? route.fulfill({status:scenario.status,contentType:"text/html",body:"<h1>Gateway error</h1>"})
+      : route.fulfill({status:scenario.status,json:{detail:scenario.detail}}));
+    await page.goto('/');
+    const input=page.getByRole('textbox',{name:'Message IQ12'});
+    await input.fill('Please explain this finding');
+    await input.press('Enter');
+    const alert=page.locator('.chat-alert[role="alert"]');
+    await expect(alert).toContainText(scenario.message);
+    await expect(input).toHaveValue('Please explain this finding');
+    await expect(page.locator('.error-banner')).toHaveCount(0);
+    await expect(page.locator('.suggestions-panel').locator('xpath=following-sibling::*[1]')).toHaveClass(/chat-alert/);
+    await expect(page.locator('.chat-alert').locator('xpath=following-sibling::*[1]')).toHaveClass(/chat-panel/);
+  });
+}
+
+test('busy chat retries once, then offers a local retry without losing text',async({page})=>{
+  let attempts=0;
+  await page.route(/\/api\/ai\/history\?/,route=>route.fulfill({json:[]}));
+  await page.route(/\/api\/ai\/chat\?/,route=>{attempts++;return route.fulfill({status:409,headers:{'Retry-After':'2'},json:{detail:'Another AI request is in progress.',code:'ai_busy'}})});
+  await page.goto('/');
+  const input=page.getByRole('textbox',{name:'Message IQ12'});
+  await input.fill('Keep this message');
+  await input.press('Enter');
+  await expect(page.locator('.chat-alert')).toContainText('busy finishing another request',{timeout:8000});
+  expect(attempts).toBe(2);
+  await expect(input).toHaveValue('Keep this message');
+  await expect(page.locator('.chat-alert').getByRole('button',{name:'Retry'})).toBeVisible();
+});
+
+test('stale details notice is local and chat still succeeds',async({page})=>{
+  await page.route(/\/api\/ai\/history\?/,route=>route.fulfill({json:[]}));
+  await page.route(/\/api\/ai\/chat\?/,route=>route.fulfill({json:{answer:'Current finding reply',citations:[],context_notice:'The detection details on screen were out of date, so IQ12 answered using the latest saved details for this finding.'}}));
+  await page.goto('/');
+  await page.getByRole('textbox',{name:'Message IQ12'}).fill('Explain this');
+  await page.getByRole('textbox',{name:'Message IQ12'}).press('Enter');
+  await expect(page.locator('.chat-alert[role="status"]')).toContainText('out of date');
+  await expect(page.locator('.chat-message.assistant')).toContainText('Current finding reply');
+  await expect(page.locator('.error-banner')).toHaveCount(0);
+});

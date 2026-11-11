@@ -15,6 +15,31 @@ test("retained counting excludes Score Difference, hidden pairs and duplicate qu
 
 test.beforeEach(async ({page}) => { await cachedDetectionFixture(page); });
 
+test("Home defaults to V2 detection involvement and keeps the score heatmap available", async ({page}) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", {name:"Exploring Q00"})).toBeVisible();
+  const analysis=await (await page.request.get("/api/analysis?team_id=WH-O01-T01&year=2026")).json();
+  const expected=Array.from({length:13},(_,index)=>{
+    const question=`Q${String(index).padStart(2,"0")}`;
+    return String(displayedRelationships(analysis.inventory).filter(f=>f.questions.includes(question)).length);
+  });
+  await page.getByRole("button",{name:"Home",exact:true}).click();
+  const detectionTab=page.getByRole("tab",{name:"Detection Heatmap"});
+  await expect(detectionTab).toHaveAttribute("aria-selected","true");
+  const header=page.locator(".results-header");
+  const titleBox=await header.getByRole("heading",{name:"Your results"}).boundingBox();
+  const tabsBox=await header.getByRole("tablist",{name:"Your results view"}).boundingBox();
+  expect(titleBox && tabsBox && tabsBox.x>titleBox.x && tabsBox.y<titleBox.y+titleBox.height+8).toBeTruthy();
+  const heatmap=page.getByRole("region",{name:"Scrollable detection involvement counts"});
+  await expect(page.getByRole("heading",{name:"Question Detection Involvement Across Teams"})).toBeVisible();
+  await expect(heatmap.getByRole("row",{name:/^Nursing /}).locator("td")).toHaveText(expected);
+  await page.getByRole("tab",{name:"Score Heatmap"}).click();
+  await expect(page.getByRole("heading",{name:"Team Engagement Score Heatmap"})).toBeVisible();
+  await detectionTab.click();
+  await page.getByLabel("Survey year",{exact:true}).selectOption("2025");
+  await expect(page.getByRole("region",{name:"Scrollable detection involvement counts"})).toContainText("2025");
+});
+
 test("Home counters reuse retained findings for team/year and All Teams; daily tip survives navigation and filters", async ({page}) => {
   let tipRequests=0;
   page.on("request", r => {if(r.url().includes("/api/daily-tip"))tipRequests++;});
@@ -22,8 +47,8 @@ test("Home counters reuse retained findings for team/year and All Teams; daily t
   await expect(page.getByRole("heading", {name:"Exploring Q00"})).toBeVisible();
   await expect(page.locator(".sidebar-guide .daily-tip")).toContainText("Offline daily-tip browser fixture");
   await page.getByRole("button", {name:"Home",exact:true}).click();
-  await expect(page.locator(".eyebrow")).toHaveText("Discover. Understand. Improve.");
-  await expect(page.getByText("Welcome back! Continue where you left off, make progress on a different team, or look at topline results with IQ12",{exact:true})).toBeVisible();
+  await expect(page.locator(".eyebrow")).toHaveText("Connect. Understand. Improve.");
+  await expect(page.getByText("Welcome back! Continue where you left off, make progress on a different team, or look at topline results with IQ12.",{exact:true})).toBeVisible();
   await expect(page.getByRole("button",{name:"Coverage report",exact:true})).toHaveCount(0);
   const check = async (team:string, year:number) => {
     const bootstrap=await(await page.request.get("/api/bootstrap")).json();
@@ -59,7 +84,7 @@ test("question counts, hierarchy backgrounds, two-decimal networks, notes privac
       .toHaveText(String(relationships.filter(i=>i.questions.includes(q)).length));
   }
   await expect(page.getByLabel("Related progress items")).toHaveCount(0);
-  await expect(page.getByLabel("Conversation notes")).toHaveAttribute("placeholder","Ask about this finding, or let IQ12 know what you already know to help improve generated responses.");
+  await expect(page.getByLabel("Understand this detection")).toHaveAttribute("placeholder","Ask about this finding, or let IQ12 know any information you already have to help improve generated notes and questions.");
   await expect(page.locator("#feedback-privacy")).toHaveText("Keep notes free of employee names and sensitive information.");
   await expect(page.getByLabel("Message IQ12")).toHaveAttribute("placeholder","What did you learn from your team? Type in feedback to help improve generated responses.");
   await page.getByRole("button",{name:/^Q03:/}).click();

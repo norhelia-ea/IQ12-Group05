@@ -3,7 +3,7 @@ import {test, expect} from '@playwright/test';
 import {cachedDetectionFixture, detailsFixture} from './ai-fixture';
 const groups=[['Q00'],['Q01','Q02'],['Q03','Q04','Q05','Q06'],['Q07','Q08','Q09','Q10'],['Q11','Q12']];
 
-test('entry automatically loads all five categories and revisits check the cache without refresh',async({page})=>{
+test('entry automatically loads Q00 and four hierarchy panels; revisits check the cache',async({page})=>{
  await cachedDetectionFixture(page);
  const calls:any[]=[];let concurrent=0,maxConcurrent=0;
  await page.route(/\/api\/ai\/score-notes\?/,async route=>{

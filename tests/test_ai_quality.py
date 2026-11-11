@@ -52,9 +52,67 @@ def test_inline_machine_wrappers_resolve_with_provenance():
 @pytest.mark.parametrize('type_',list(module.question_plan.__globals__['PURPOSES']))
 def test_detection_specific_purposes_without_fixed_pair_rotation(type_):
     plan=question_plan({'type':type_,'scores':{'Q01':{'gap':-.3}}})
-    assert len(plan)==3 and len({p['purpose'] for p in plan})==3
+    expected=4 if type_.startswith('Connected') else 3
+    assert len(plan)==expected and len({p['purpose'] for p in plan})==expected
     assert plan[-1]['purpose']==('sustain' if type_=='Connected Strength' else 'priority')
     assert all('required_themes' not in p for p in plan)
+
+
+def test_reference_guided_current_prompt_uses_distinct_refutable_mechanisms():
+    assert module.DETAILS_PROMPT_VERSION.startswith('19')
+    assert 'All three\nquestions must test different plausible workplace mechanisms' in module.SYSTEM
+    assert 'Each question must be open-ended and begin with What, When, Where, Which, or How' in module.SYSTEM
+    assert 'Do not force every question to mention\nevery item' in module.SYSTEM
+    assert 'EACH question must connect at least TWO included themes' not in module.SYSTEM
+    strength=question_plan({'type':'Connected Strength','scores':{}},candidate=False)
+    weakness=question_plan({'type':'Connected Weakness','scores':{}},candidate=False)
+    assert [entry['purpose'] for entry in strength]==['work_context_hypothesis','practice_hypothesis','support_or_visibility_hypothesis']
+    assert [entry['purpose'] for entry in weakness]==['work_context_hypothesis','resource_or_process_hypothesis','communication_or_visibility_hypothesis']
+
+
+def test_reference_guided_schema_addresses_manager_directly():
+    description=module.GeneratedDetails.model_json_schema()['properties']['potential_impact']['description']
+    assert 'you/your' in description and "Never call the reader 'the manager'" in description
+
+
+def test_team_hypotheses_are_question_context_not_detection_evidence(flow):
+    _,_,_,service,_,_=flow
+    item={
+        'id':'WH-O01-T11:2026:Connected Weakness:Q00-Q04-Q05',
+        'type':'Connected Weakness','team_id':'WH-O01-T11',
+        'team_name':'Facilities and Operations','year':2026,
+        'questions':['Q00','Q04','Q05'],
+        'scores':{q:{'team_mean':3.0,'benchmark_mean':3.5,'gap':-.5,'team_n':200,'benchmark_n':2000} for q in ['Q00','Q04','Q05']},
+        'edges':[{'a':'Q00','b':'Q04','team_r':.8,'benchmark_r':.5,'difference':.3},
+                 {'a':'Q00','b':'Q05','team_r':.8,'benchmark_r':.5,'difference':.3},
+                 {'a':'Q04','b':'Q05','team_r':.8,'benchmark_r':.5,'difference':.3}],
+    }
+    context,_=service.context(item,'',task='details')
+    team=context['team_context']
+    assert {'operational workload','work visibility','leadership communication'} <= set(team['hypothesis_topics'])
+    assert 'Question-generation context only' in team['scope']
+    assert 'three distinct relevant hypothesis_topics' in context['question_focus']
+    assert 'Plausible mechanisms and team_context belong ONLY' in module.SYSTEM
+
+
+def test_refutable_team_hypotheses_pass_existing_safety_guards():
+    questions=[
+        'In what ways, if any, might operational workload be connected with whether you feel recognized at work?',
+        'What role, if any, might leadership communication play in whether you feel supported at work?',
+        'How, if at all, might the visibility of facilities work relate to your overall satisfaction here?',
+    ]
+    module.validate_question_framing(questions,strict=True)
+    validate_question_diversity(questions)
+
+
+def test_reference_quality_questions_are_complementary_and_safe():
+    questions=[
+        'When do you feel your opinions are most valued at work?',
+        'What opportunities have helped you learn or grow over the past year?',
+        'What workplace practice would you most want maintained?',
+    ]
+    module.validate_question_framing(questions)
+    validate_question_diversity(questions)
 
 
 def test_semantic_paraphrases_fail_without_replacement():

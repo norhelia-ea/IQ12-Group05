@@ -113,12 +113,12 @@ test('available team-list changes initialize safely and duplicate IDs produce on
   await legend(page).getByRole('button',{name:'Nursing',exact:true}).click();
   limitedList=true;
   await page.getByLabel('Survey year',{exact:true}).selectOption('2025');
-  await expect(legend(page).getByRole('button')).toHaveCount(3); // Two distinct teams plus Show All.
+  await expect(legend(page).getByRole('button')).toHaveCount(4); // Two distinct teams plus Show All/Clear All.
   await expect(page.locator('.dotplot circle')).toHaveCount(26);
   await expect(legend(page).getByRole('button',{name:'Nursing',exact:true})).toHaveAttribute('aria-pressed','true');
   await expect(triangles(page)).toHaveCount(13);
   await page.getByLabel('Survey year',{exact:true}).selectOption('2026');
-  await expect(legend(page).getByRole('button')).toHaveCount(12);
+  await expect(legend(page).getByRole('button')).toHaveCount(13);
   await expect(page.locator('.dotplot circle')).toHaveCount(143);
 });
 
@@ -128,7 +128,7 @@ test('Home removes only redundant chart and controls, preserves heatmap, counter
   await expect(page.locator('.dotplot')).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Team scores',exact:true})).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Heatmap',exact:true})).toHaveCount(0);
-  await expect(page.getByRole('heading',{name:'Team Engagement Score Heatmap',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Question Detection Involvement Across Teams',exact:true})).toBeVisible();
   await expect(page.locator('.team-score-heatmap tbody tr')).toHaveCount(11);
   await expect(page.locator('.team-score-heatmap tbody td')).toHaveCount(143);
   await expect(page.getByRole('heading',{name:'Your current progress',exact:true})).toBeVisible();

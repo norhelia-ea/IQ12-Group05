@@ -7,6 +7,7 @@ import pytest
 from iq12.ai import service as module
 from iq12.ai.client import AIUnavailable
 from iq12.ai.service import AIService, ChatAnswer, response_format, social_only
+from iq12.ai.model import GENERATION_MODEL
 from iq12.storage import Store
 
 
@@ -42,6 +43,7 @@ def test_greeting_uses_real_provider_path_without_retrieval_or_forced_citations(
     result = service.chat(item,'','hi')
     assert queries == []
     assert result['citations'] == []
+    assert result['model'] == GENERATION_MODEL
     assert len(requests) == 1  # Greeting text comes from the provider, not a canned branch.
     request = requests[0]
     assert request['input'][-1] == {'role':'user','content':'hi'}
@@ -75,7 +77,7 @@ def test_statistical_question_and_followup_use_latest_message_and_scoped_history
     assert turns[-1]['content'] == followup
     assert 'Unrelated private question' not in json.dumps(turns)
     assert len(service.store.history('a',2026,'finding')) == 4
-    assert all(r['model'] == 'gpt-5-mini' and r['max_output_tokens'] == 3000 for r in requests)
+    assert all(r['model'] == GENERATION_MODEL and r['max_output_tokens'] == 3000 for r in requests)
 
 
 def test_recent_history_is_bounded_without_deleting_saved_messages(conversation):

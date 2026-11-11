@@ -35,7 +35,7 @@ export function useScoreNotes({enabled, profile, team, year, questions}: {
   const [saved, setSaved] = useState<Record<string, Details>>({});
   const [states, setStates] = useState<Record<string, Status>>({});
   const generate = useCallback((group: string, refresh = false, selectedTeam = team) => {
-    const ids = group === "Team Performance" ? [...groups.values()].flat() : groups.get(group);
+    const ids = group === "Team Performance" ? questions.map(q=>q.id) : groups.get(group);
     if (!ids?.length || active.current !== scope) return Promise.resolve();
     const key = `${profile}:${selectedTeam}:${year}:${group}`;
     const existing = pending.current.get(key);
@@ -80,7 +80,7 @@ export function useScoreNotes({enabled, profile, team, year, questions}: {
     queue.current = task;
     void task.then(() => pending.current.delete(key));
     return task;
-  }, [groups, profile, scope, team, year]);
+  }, [groups, profile, scope, team, year, questions]);
   useEffect(() => {
     if (enabled) for (const group of groups.keys()) void generate(group);
     // Re-entering checks the backend cache against current notes/evidence. A

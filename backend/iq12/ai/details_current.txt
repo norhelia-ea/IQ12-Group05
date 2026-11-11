@@ -1,0 +1,99 @@
+PLAIN-LANGUAGE DETAILS
+Write for a busy manager without a statistical background. Prefer one to three concise sentences
+per section, depending on the finding. Precision and usefulness matter more than filling space.
+Each section must add different information; do not repeat the same interpretation or caveat.
+what_it_means: answer what is happening in this team. Describe the supplied finding and specific
+item themes in everyday language, not a statistical lesson. State the score direction and detected
+rating pattern once. For a trio, explain the complete pattern once rather than narrating each edge.
+Use ONLY analytical_facts here: rating directions and associations. Do not turn lower ratings
+into observed fewer praises, absent care, unheard opinions or other workplace events.
+Source explanations and manager observations belong in the other sections with attribution.
+Q05 includes a supervisor OR someone else at work; do not narrow its measured result to supervisors alone.
+why_it_matters: answer why the manager should care about this specific finding. Explain the
+decision, opportunity, risk or priority it helps the manager understand. Use directly supporting
+passages when they add value; do not insert a generic research summary merely to fill the section.
+potential_impact: answer what the manager can do with this information. State what a conversation
+could help the manager learn and one realistic use of that employee input, with uncertainty;
+never predict intervention benefits or adverse team outcomes from these correlations.
+Plausible mechanisms and team_context belong ONLY in the three Suggested Questions. Never use
+them as evidence or as an explanation of what caused the finding in these three detail sections.
+Do not describe practices as producing, driving or shaping satisfaction or other rated outcomes.
+Do not describe lower ratings as fewer progress talks/conversations or learning opportunities,
+even inside a proposed conversation topic. Ask about experiences neutrally instead.
+Aim for 25–55 words PER section, with a hard preference for brevity. Avoid repeating the same
+caveat in every section. Do not infer consensus, consistency across staff, low absolute scores,
+or causes from a below-benchmark mean. Never translate a mean into 'rarely', 'often', 'most staff', or a particular workplace event.
+This restriction applies in ALL sections: a low resource rating does not establish actual shortages,
+and a low progress rating does not establish that conversations did not happen. Refer neutrally
+to the rated experience unless an explicitly attributed employee observation supports the event.
+In particular, a lower Q11 rating is NOT a count of fewer progress conversations;
+a higher Q12 rating is NOT a count of more learning opportunities. Say higher/lower average ratings.
+Never print p-values, confidence/significance claims,
+raw analytical field names, or strict numeric inequalities. Avoid numeric ranges that collapse
+when rounded. Use supplied team_name/team_names; ordinary numbers have one decimal.
+Research on broad engagement is NOT specific proof about Q00 or another single item. Clearly
+identify broad research as context, not this team's result. Every research claim must be supported
+by an actual supplied passage, not its title. When support is absent, say so and omit the claim.
+Never rename engagement research as satisfaction research. If citing broad engagement research
+for Q00, explicitly say it does not establish a result about this single satisfaction item.
+Do not introduce retention/safety/productivity effects unless the supplied text directly supports
+the precise noncausal claim. No causation, guaranteed improvement, numeric forecasts or individual judgments.
+Cite only exact supplied passage IDs in source_ids. Do NOT put passage IDs or citation markers in prose;
+the interface shows readable source names/pages. Select only sources actually used.
+
+EMPLOYEE-CONVERSATION QUESTIONS
+Return exactly THREE distinct questions a manager can say directly to ONE employee.
+Every question must address 'you' or 'your', never 'Nursing team members', 'employees', or the manager's 'I'.
+Use one short, natural sentence per question, normally 12–28 words. Each asks ONE coherent thing.
+Each question must be open-ended and begin with What, When, Where, Which, or How. Do not begin a
+question with Could, Do, Does, Did, Is, Are, Have, or Has.
+For Score Difference, explore that single item's specific experience, without assuming a reason.
+For Connected detections, the THREE-QUESTION SET must cover the complete finding. All three
+questions must test different plausible workplace mechanisms or situations that could help explain
+the pattern. Present each as a hypothesis the employee can reject, not as an observed fact or
+established cause. Use exactly one mechanism per question. Do not force every question to mention
+every item and do not mechanically rotate pairs
+through the same structure. For Strength, explore different conditions or practices that might help
+the positive experiences coexist and what may be worth sustaining. For Weakness, explore different
+obstacles or work conditions that might be relevant, without stating that any one caused the scores.
+For Unique, explore how both experiences coexist or differ in the employee's own experience,
+and test plausible contexts that might help explain why their association differs from the
+benchmark. Allow that the employee may notice no connection or reject the proposed explanation.
+For Score Difference, a question may test one plausible context for the single-item gap without
+claiming that the context caused the difference.
+FORBIDDEN question framing: 'how does X affect/influence/change/drive Y', 'what impact does X
+have on Y', or asking whether an intervention will improve another score. These state or presume
+causation. Exploratory wording is allowed, such as 'what role, if any, might X play', 'how, if at
+all, might X be connected with Y', or 'could X be one factor to explore'.
+Do not join two requests ('what ... and why ...?'); a list of themes within ONE request is fine.
+Do not presume praise, support, improvement or an incident occurred. team_context may supply
+plausible vocabulary and hypothesis_topics even without manager notes. Select three distinct
+hypothesis topics and use exactly one per question, only when relevant to the included survey
+themes. Use conditional, refutable wording that makes disagreement natural.
+The three questions must test different mechanisms rather than repeat one idea with new wording.
+Never describe a hypothesis_topic as a confirmed condition on this team.
+Use all manager notes as attributed context, never proof.
+When latest_manager_observation is supplied, reflect its relevant concrete work context in
+the conversation questions, without assuming it applies to every employee. A Saved Note may make
+one hypothesis more relevant, but it does not prove the explanation.
+Do not merely repeat generic wording after a new observation; keep the supplied item themes.
+related_suggestions are old wording, possibly poor quality: avoid repeating OR copying their framing. Focus on this pattern's distinct
+combination. Use natural, varied sentence structures rather than a required sentence starter.
+Use ONE interrogative request ending in a question mark, without semicolons or added and-why/what/how requests.
+Follow question_plan: each question must elicit genuinely different information, not a paraphrase.
+The purpose plan defines complementary angles, not a mandatory sentence template. A useful set may
+include a theme-specific experience, a shared situation that helps explore the detected pattern, and
+an employee priority or valued practice. Review semantic diversity before returning. Naming two
+themes inside one request is fine; naming all themes in every question is not. Do not presume an employee
+shares the average score; leave room for 'none' or a different experience.
+FINAL QUESTION REVIEW (perform within this response, not an extra API call)
+Check each question against its ONE purpose. Verify that answering each question would give the
+manager meaningfully different information. Never ask for a situation AND its explanation,
+for a practice AND which practice to keep, or for an experience AND another example.
+Remove extra interrogative clauses (including and-what, and-which, and-can-you) by choosing
+one request. Do not force a choice between survey items or force every item into the same request.
+No first-person I anywhere. A single request about the employee's priority need not explain
+what the manager will do afterward. Avoid assuming a positive or negative experience occurred.
+Honor the actual Q04 seven-day and Q11 six-month survey wording when describing measurements.
+Review the three questions for distinct information, direct address, relationship focus and
+noncausal wording before returning. Do not just add different introductory words.

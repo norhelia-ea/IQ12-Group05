@@ -9,6 +9,7 @@ from test_api import client,login
 from iq12.ai import reports as module
 from iq12.ai.reports import ReportService
 from iq12.ai.client import AIUnavailable
+from iq12.ai.model import GENERATION_MODEL
 from iq12.schemas import ReportInput
 from iq12.reporting import build_report_context
 from iq12.main import repository,progress_payload
@@ -60,7 +61,7 @@ def test_report_request_inherits_scope_filters_and_selected_categories_only(repo
     assert 'descriptive' not in result['figures'] and 'feedback' not in result['figures']
     assert all(e['category']=='relationships' for e in ctx['evidence'])
     assert 'historical_generated_output' not in json.dumps(ctx)
-    assert len(calls)==1 and calls[0]['model']=='gpt-5-mini'
+    assert len(calls)==1 and calls[0]['model']==GENERATION_MODEL
 
 
 def test_generation_is_read_only_and_reports_use_exact_progress(report_flow):
@@ -171,6 +172,16 @@ def test_new_progress_invalidates_memory_cache(report_flow):
     item=next(i for i in repository().analysis('WH-O01-T01',2026)['inventory'] if i['counts_toward_progress'])
     store.update_detection(item['id'],'WH-O01-T01',2026,'coordinator',addressed=True)
     assert not c.post(query,json=body).json()['cached'] and len(calls)==2
+
+
+def test_model_change_invalidates_report_memory_cache(report_flow,monkeypatch):
+    c,store,service,calls,queries,control=report_flow
+    query='/api/ai/report?team_id=WH-O01-T01&year=2026';body={'content':['descriptive']}
+    assert c.post(query,json=body).status_code==200 and len(calls)==1
+    monkeypatch.setattr(module,'GENERATION_MODEL','gpt-5.4-cache-test')
+    result=c.post(query,json=body)
+    assert result.status_code==200 and not result.json()['cached'] and len(calls)==2
+    assert calls[-1]['model']=='gpt-5.4-cache-test'
 
 
 def test_report_narrative_projection_removes_duplicate_exhibits_not_source_records():

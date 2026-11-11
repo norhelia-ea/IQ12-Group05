@@ -27,7 +27,7 @@ test("manager can explore scores, patterns, evidence, and reversible completion"
     page.getByRole("img", { name: /Connected|Unique Relationship/ }),
   ).toBeVisible();
   await page
-    .getByRole("button", { name: "View internal statistical evidence" })
+    .getByRole("button", { name: "View statistical evidence" })
     .click();
   await expect(
     page.getByRole("dialog", { name: "Internal statistical evidence" }),

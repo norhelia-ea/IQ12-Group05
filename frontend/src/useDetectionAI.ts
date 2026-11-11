@@ -11,6 +11,7 @@ type View = NotesResponse & {
   draft: string;
   saved: boolean;
   error: string;
+  notice: string;
   previousOnly: boolean;
 };
 const empty = (): View => ({
@@ -22,6 +23,7 @@ const empty = (): View => ({
   draft: "",
   saved: false,
   error: "",
+  notice: "",
   previousOnly: false,
 });
 
@@ -39,6 +41,24 @@ export function useDetectionAI(team: string, year: number, findingId?: string) {
   const update = (id: string, patch: Partial<View>) =>
     setViews((p) => ({ ...p, [id]: { ...(p[id] ?? empty()), ...patch } }));
   const query = params(team, year, findingId);
+
+  async function loadView(id: string, scope: string) {
+    const [saved, cached] = await Promise.all([
+      api<NotesResponse>("/notes?" + scope),
+      api<{
+        available: boolean;
+        details: Details | null;
+        previous_details?: Details | null;
+      }>("/ai/details/cached?" + scope),
+    ]);
+    update(id, {
+      ...saved,
+      details: cached.details ?? cached.previous_details ?? undefined,
+      loading: false,
+      previousOnly: !cached.available,
+    });
+    return cached.available;
+  }
 
   async function generateFor(id: string, scope: string, refresh: boolean) {
     if (generationFlights.current.has(id)) return;
@@ -65,23 +85,8 @@ export function useDetectionAI(team: string, year: number, findingId?: string) {
     const work = (async () => {
       update(id, { loading: true, error: "", historical: undefined });
       try {
-        const [saved, cached] = await Promise.all([
-          api<NotesResponse>("/notes?" + query),
-          api<{
-            available: boolean;
-            details: Details | null;
-            previous_details?: Details | null;
-          }>("/ai/details/cached?" + query),
-        ]);
-        update(id, {
-          ...saved,
-          ...(cached.details || cached.previous_details
-            ? { details: cached.details ?? cached.previous_details! }
-            : {}),
-          loading: false,
-          previousOnly: !cached.available,
-        });
-        if (!cached.available) await generateFor(id, query, false);
+        const available=await loadView(id,query);
+        if (!available) await generateFor(id, query, false);
       } catch (e) {
         update(id, { error: (e as Error).message, loading: false });
       }
@@ -130,7 +135,7 @@ export function useDetectionAI(team: string, year: number, findingId?: string) {
       const historical = await api<AISnapshot>(
         `/ai/snapshots/${encodeURIComponent(snapshotId)}?${query}`,
       );
-      update(findingId, { historical });
+      update(findingId, { historical, notice: historical.context_notice ?? "" });
     } catch (e) {
       update(findingId, { error: (e as Error).message });
     } finally {
@@ -152,6 +157,16 @@ export function useDetectionAI(team: string, year: number, findingId?: string) {
     saveNote,
     restore,
     current: () => update(key, { historical: undefined }),
+    clearNotice: () => update(key, { notice: "" }),
+    reload: async () => {
+      if (!findingId) return;
+      update(findingId,{loading:true});
+      try {
+        const available=await loadView(findingId,query);
+        if(!available) await generateFor(findingId,query,false);
+      }
+      catch(e){ update(findingId,{error:(e as Error).message,loading:false}); }
+    },
     generate: (refresh = true) =>
       findingId && !blocked
         ? generateFor(findingId, query, refresh)

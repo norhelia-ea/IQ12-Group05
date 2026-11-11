@@ -26,14 +26,14 @@ test('measure targeted text and graphic contrast against actual component backgr
  measurements.detectionDetails=await contrast(page,'.details-columns p');
  await page.locator('.details-panel').screenshot({path:`/private/tmp/iq12-a11y-${baseline?'before':'after'}/details.png`});
  measurements.scoreDifference=await contrast(page,'.type-badge.score-difference');
- await page.getByRole('button',{name:'View internal statistical evidence'}).click();
+ await page.getByRole('button',{name:'View statistical evidence'}).click();
  measurements.evidence=await contrast(page,'.evidence-card dt');
  await page.getByRole('button',{name:'Close dialog'}).click();
  await page.getByRole('button',{name:'Next pattern',exact:true}).click();
  await expect(page.locator('.network')).toBeVisible();
  measurements.relationshipEdge=await contrast(page,'.network line','stroke');
  await page.locator('.network').screenshot({path:`/private/tmp/iq12-a11y-${baseline?'before':'after'}/relationship-desktop.png`});
- await page.getByRole('button',{name:'Return to question',exact:true}).click();
+ await page.getByRole('button',{name:'Question overview',exact:true}).click();
  measurements.benchmarkLine=await contrast(page,'.trend polyline[stroke-dasharray]','stroke');
  await page.getByRole('button',{name:'Score Analysis',exact:true}).click();
  measurements.tableHeading=await contrast(page,'th');
@@ -52,12 +52,11 @@ test('IQNotes are compact initially, expand independently in table flow, and sho
  const cards=page.locator('.score-note-card');await expect(cards).toHaveCount(5);
  const first=cards.nth(0),other=cards.nth(2);
  await expect(first.getByRole('button',{name:'Show more'})).toHaveAttribute('aria-expanded','false');
- await expect(first.locator('.score-note-preview')).toContainText('…');
- const before=await first.evaluate(el=>el.closest('tr')!.getBoundingClientRect().height);
+ const before=await first.evaluate(el=>el.getBoundingClientRect().height);
  await first.getByRole('button',{name:'Show more'}).press('Enter');
  await expect(first.getByRole('button',{name:'Show less'})).toHaveAttribute('aria-expanded','true');
  await expect(first.locator('.score-note-text')).toContainText(longNote.potential_impact.trim());
- expect(await first.evaluate(el=>el.closest('tr')!.getBoundingClientRect().height)).toBeGreaterThan(before);
+ expect(await first.evaluate(el=>el.getBoundingClientRect().height)).toBeGreaterThan(before);
  expect(await first.locator('.score-note-text').evaluate(el=>el.scrollHeight<=el.clientHeight+1)).toBe(true);
  await other.getByRole('button',{name:'Show more'}).click();
  await first.getByRole('button',{name:'Show less'}).click();
@@ -69,7 +68,7 @@ test('IQNotes are compact initially, expand independently in table flow, and sho
 
 test('native dialogs focus and contain keyboard navigation, block background, close with Escape and restore focus',async({page})=>{
  test.skip(baseline);
- for(const opener of [page.getByRole('button',{name:'View internal statistical evidence'}),page.getByRole('button',{name:'Team access',exact:true})]){
+ for(const opener of [page.getByRole('button',{name:'View statistical evidence'}),page.getByRole('button',{name:'Team access',exact:true})]){
   await opener.focus();await opener.press('Enter');
   const dialog=page.getByRole('dialog');await expect(dialog).toBeVisible();
   expect(await dialog.evaluate(el=>el.contains(document.activeElement))).toBe(true);

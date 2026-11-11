@@ -93,8 +93,11 @@ def build_report_context(repo,store,team_id,year,options,progress_fn,*,technical
                     'scores':{q:{k:s[k] for k in ['team_mean','benchmark_mean','gap']} for q,s in item['scores'].items()}}
                 if item['type']=='Unique Relationship':
                     data['association_comparison']={k:item['edges'][0][k] for k in ['team_r','benchmark_r','difference']}
+                    if len(item['questions'])==3:
+                        data.pop('association_comparison')
+                        data['association_comparisons']=[{k:e[k] for k in ['a','b','team_r','benchmark_r','difference']} for e in item['edges']]
                 if category=='details':
-                    data['edges']=[{k:e[k] for k in ['a','b','team_r','benchmark_r','difference']} for e in item['edges']]
+                    data['edges']=[{k:e[k] for k in ['a','b','team_r','benchmark_r','difference']+(['p_value','bh_adjusted_p_value'] if item['type']=='Unique Relationship' else []) if k in e} for e in item['edges']]
                     data['qualification_policy']=QUALIFICATION_POLICY.model_dump()
                     if technical:
                         data['score_tests']={q:{k:s[k] for k in ['p_value','t_statistic','df','team_n','benchmark_n']} for q,s in item['scores'].items()}

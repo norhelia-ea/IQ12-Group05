@@ -1,0 +1,70 @@
+{
+  "Score Difference": [
+    {
+      "number": 1,
+      "purpose": "work_context_hypothesis",
+      "conversation_angle": "Test one plausible work context that might help explain the single-item score difference; make it conditional and allow no connection."
+    },
+    {
+      "number": 2,
+      "purpose": "practice_or_resource_hypothesis",
+      "conversation_angle": "Test a different plausible practice or resource factor that might relate to the single-item experience; do not assert that it occurred or caused the gap."
+    },
+    {
+      "number": 3,
+      "purpose": "communication_or_visibility_hypothesis",
+      "conversation_angle": "Test a third plausible communication, support or visibility mechanism; the employee must be able to reject it."
+    }
+  ],
+  "Connected Strength": [
+    {
+      "number": 1,
+      "purpose": "work_context_hypothesis",
+      "conversation_angle": "Test one plausible work condition that might help the positive experiences coexist; do not present it as a verified practice."
+    },
+    {
+      "number": 2,
+      "purpose": "practice_hypothesis",
+      "conversation_angle": "Test a different plausible practice that might help explain the strength and may be worth sustaining; allow the employee to disagree."
+    },
+    {
+      "number": 3,
+      "purpose": "support_or_visibility_hypothesis",
+      "conversation_angle": "Test a third plausible support, communication or visibility mechanism; never claim it produced the ratings."
+    }
+  ],
+  "Unique Relationship": [
+    {
+      "number": 1,
+      "purpose": "work_context_hypothesis",
+      "conversation_angle": "Test one plausible work context that might help explain why the association differs from the benchmark; no connection is a valid answer."
+    },
+    {
+      "number": 2,
+      "purpose": "practice_or_process_hypothesis",
+      "conversation_angle": "Test a different plausible practice or process that might relate to the distinct association; do not assume it is good, bad or causal."
+    },
+    {
+      "number": 3,
+      "purpose": "communication_or_resource_hypothesis",
+      "conversation_angle": "Test a third plausible communication, support or resource mechanism; the employee may reject the proposed explanation."
+    }
+  ],
+  "Connected Weakness": [
+    {
+      "number": 1,
+      "purpose": "work_context_hypothesis",
+      "conversation_angle": "Test one plausible work condition that might help explain the shared lower-rating pattern; do not assume the condition exists."
+    },
+    {
+      "number": 2,
+      "purpose": "resource_or_process_hypothesis",
+      "conversation_angle": "Test a different plausible resource or process mechanism that might relate to the pattern; allow no connection or a different experience."
+    },
+    {
+      "number": 3,
+      "purpose": "communication_or_visibility_hypothesis",
+      "conversation_angle": "Test a third plausible communication, support or visibility mechanism; never state that it caused the ratings."
+    }
+  ]
+}

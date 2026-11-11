@@ -37,7 +37,7 @@ class DetectionIdentity(FrozenContract):
 
     @model_validator(mode="after")
     def pattern_size(self) -> Self:
-        expected = {"Score Difference": {1}, "Unique Relationship": {2}}
+        expected = {"Score Difference": {1}, "Unique Relationship": {2, 3}}
         if len(self.questions) not in expected.get(self.type, {2, 3}):
             raise ValueError("Question count does not match the detection type")
         return self
@@ -94,7 +94,7 @@ class DetectionPresentationContract(FrozenContract):
     """
     identity: DetectionIdentity
     displayed: bool
-    suppression_reason: Literal["contained_connected_pair", "connected_precedence"] | None = None
+    suppression_reason: Literal["contained_connected_pair", "contained_unique_pair", "connected_precedence"] | None = None
     represented_by_ids: tuple[str, ...] = ()
     covered_by_displayed_relationship_ids: tuple[str, ...] = ()
 
@@ -117,13 +117,21 @@ class DetectionPresentationContract(FrozenContract):
             raise ValueError("Contained-pair suppression applies only to Connected pairs")
         if self.suppression_reason == "connected_precedence" and self.identity.type != "Unique Relationship":
             raise ValueError("Connected precedence suppresses a Unique Relationship")
+        if self.suppression_reason == "contained_unique_pair" and (
+            self.identity.type != "Unique Relationship" or len(self.identity.questions) != 2
+        ):
+            raise ValueError("Contained Unique suppression applies only to Unique pairs")
         for link in self.represented_by_ids + self.covered_by_displayed_relationship_ids:
             other = DetectionIdentity.parse(link)
             if (other.team_id, other.year) != (self.identity.team_id, self.identity.year):
                 raise ValueError("Detection links must stay within the same team and year")
             if other.type == "Score Difference" or link == self.identity.finding_id:
                 raise ValueError("Links must identify other relationship findings")
-            if not set(self.identity.questions) <= set(other.questions):
+            partial_connected = (self.suppression_reason == "connected_precedence"
+                                 and len(self.identity.questions) == 3
+                                 and other.type.startswith("Connected")
+                                 and len(set(self.identity.questions) & set(other.questions)) >= 2)
+            if not partial_connected and not set(self.identity.questions) <= set(other.questions):
                 raise ValueError("A representative must contain the finding's questions")
             if self.suppression_reason == "contained_connected_pair" and (
                 other.type != self.identity.type or len(other.questions) != 3
@@ -131,6 +139,10 @@ class DetectionPresentationContract(FrozenContract):
                 raise ValueError("A contained Connected pair requires a same-type trio")
             if self.suppression_reason == "connected_precedence" and not other.type.startswith("Connected"):
                 raise ValueError("Unique suppression requires a Connected representative")
+            if self.suppression_reason == "contained_unique_pair" and (
+                other.type != "Unique Relationship" or len(other.questions) != 3
+            ):
+                raise ValueError("A contained Unique pair requires a Unique trio")
         return self
 
     @computed_field

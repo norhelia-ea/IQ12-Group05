@@ -8,6 +8,7 @@ import json
 import re
 from pydantic import BaseModel, ConfigDict, Field
 from .client import AIUnavailable, azure_client, protect_text, safe_error
+from .model import GENERATION_MODEL
 from .rag import Retriever
 from .service import PASSAGE_ID, chat_presentation, policy_prompt
 from .quality import clean_chat_text, validate_evidence_language
@@ -39,7 +40,9 @@ is strictly above {connected_threshold}; no Fisher gate. Unique: {unique_qualifi
 Unique Relationship MEANING: the team's correlation differs from the same-year benchmark
 correlation in strength or direction. Its definition is NOT contrasting scores, one item above
 and another below benchmark, or a positive/negative value judgment. Use association_comparison,
-not item score directions, to explain a Unique Relationship. A pair with similar score directions
+or association_comparisons (all three edges for a trio), not item score directions, to explain a Unique Relationship.
+A Unique trio groups three significant pairs with the same benchmark-relative direction, not a joint three-variable test.
+A pair with similar score directions
 can still qualify; a pair with opposite score directions does not qualify for that reason.
 Correlation does not establish causation. Addressed findings are manager-recorded workflow
 status, NEVER proof of improved engagement, successful intervention or resolved concerns.
@@ -196,7 +199,7 @@ class ReportService:
         if len(encoded)>140000:
             raise AIUnavailable('This report scope contains too much saved context for one request. Select fewer content categories or an individual team; no report or records were changed.')
         self.retriever.load()
-        key=hashlib.sha256((encoded+self.retriever.fingerprint+VERSION).encode()).hexdigest()
+        key=hashlib.sha256((encoded+self.retriever.fingerprint+VERSION+GENERATION_MODEL).encode()).hexdigest()
         cached=self.cache.get(key)
         if cached is not None:return {**cached,'cached':True}
         if not self.lock.acquire(blocking=False):
@@ -215,7 +218,7 @@ class ReportService:
             definition['evidence_ids']['items']['enum']=[e['id'] for e in context['evidence']]
             provider=azure_client()
             try:
-                response=provider.responses.create(model='gpt-5-mini',instructions=policy_prompt(INSTRUCTIONS,QUALIFICATION_POLICY),
+                response=provider.responses.create(model=GENERATION_MODEL,instructions=policy_prompt(INSTRUCTIONS,QUALIFICATION_POLICY),
                     input=json.dumps({'report_context':narrative_context(context),'research_passages':sources},separators=(',',':')),
                     text={'format':{'type':'json_schema','name':'iq12_engagement_report','schema':schema,'strict':True}},
                     reasoning={'effort':'medium'},max_output_tokens=min(14000,2400+context['target_pages']*900))
@@ -276,7 +279,7 @@ class ReportService:
                 'target_pages':context['target_pages'],'selected_content':context['selected_content'],
                 'generated_at':datetime.now(ZoneInfo('America/New_York')).isoformat(),
                 'sections':sections,'figures':figures,'availability':context['categories'],
-                'provider':'GWU Azure OpenAI','model':'gpt-5-mini','cached':False,
+                'provider':'GWU Azure OpenAI','model':GENERATION_MODEL,'cached':False,
                 'prompt_version':VERSION,'corpus_fingerprint':self.retriever.fingerprint,
                 'limitations':['Target page count is approximate; selected exhibits and print settings can change pagination.',
                     'Recorded findings addressed is workflow status, not a measured improvement percentage.',

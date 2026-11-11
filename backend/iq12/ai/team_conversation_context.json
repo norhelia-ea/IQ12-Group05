@@ -1,0 +1,46 @@
+{
+  "Nursing": {
+    "illustrative_vocabulary": ["patient care", "shifts", "handoffs", "care planning", "clinical judgment"],
+    "hypothesis_topics": ["staffing capacity", "workload", "shift coordination", "equipment availability", "communication"]
+  },
+  "Emergency Services": {
+    "illustrative_vocabulary": ["urgent care", "shifts", "handoffs", "emergency response", "training"],
+    "hypothesis_topics": ["workload peaks", "shift coordination", "handoffs", "training access", "communication during urgent work"]
+  },
+  "Clinical Operations": {
+    "illustrative_vocabulary": ["clinical workflows", "handoffs", "patient flow", "cross-department coordination", "service transitions"],
+    "hypothesis_topics": ["role clarity", "workflow changes", "handoffs", "cross-department coordination", "competing priorities"]
+  },
+  "Pharmacy": {
+    "illustrative_vocabulary": ["medication workflows", "dispensing", "inventory", "clinical coordination", "technical training"],
+    "hypothesis_topics": ["workload volume", "resource availability", "workflow design", "technology changes", "feedback and communication"]
+  },
+  "Laboratory": {
+    "illustrative_vocabulary": ["testing workflows", "specimen processing", "quality checks", "turnaround", "technical expertise"],
+    "hypothesis_topics": ["work visibility", "testing demand", "resource availability", "quality-control responsibilities", "recognition of technical expertise"]
+  },
+  "Diagnostic Imaging": {
+    "illustrative_vocabulary": ["imaging workflows", "scheduling", "protocols", "cross-department coordination", "technical expertise"],
+    "hypothesis_topics": ["scheduling demands", "protocol changes", "role clarity", "technical learning", "cross-department communication"]
+  },
+  "Administration": {
+    "illustrative_vocabulary": ["scheduling", "documentation", "service coordination", "cross-department communication", "process improvement"],
+    "hypothesis_topics": ["work visibility", "decision involvement", "workflow changes", "cross-department communication", "connection to organizational purpose"]
+  },
+  "Finance": {
+    "illustrative_vocabulary": ["budgeting", "financial reporting", "deadlines", "audits", "cross-department decisions"],
+    "hypothesis_topics": ["reporting deadlines", "decision context", "work visibility", "cross-department collaboration", "connection to organizational purpose"]
+  },
+  "Human Resources": {
+    "illustrative_vocabulary": ["recruitment", "employee support", "benefits", "policy work", "cross-functional collaboration"],
+    "hypothesis_topics": ["functional specialization", "confidential work", "workload changes", "digital processes", "opportunities for collaboration"]
+  },
+  "Information Technology": {
+    "illustrative_vocabulary": ["service requests", "system support", "projects", "technical learning", "cross-department collaboration"],
+    "hypothesis_topics": ["support demand", "system changes", "project assignments", "learning access", "visibility of technical work"]
+  },
+  "Facilities and Operations": {
+    "illustrative_vocabulary": ["facilities work", "maintenance", "service requests", "scheduling", "operational demands", "cross-department coordination"],
+    "hypothesis_topics": ["staffing capacity", "operational workload", "work visibility", "scheduling", "resource availability", "leadership communication"]
+  }
+}

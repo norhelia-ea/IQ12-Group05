@@ -50,8 +50,9 @@ test("Home heatmap shows actual 11 by 13 means and updates for the selected year
   await expect(page.getByRole("button", { name: "Team scores", exact: true })).toHaveCount(0);
   const table = page.locator(".team-score-heatmap");
   await expect(
-    page.getByRole("heading", { name: "Team Engagement Score Heatmap" }),
+    page.getByRole("heading", { name: "Question Detection Involvement Across Teams" }),
   ).toBeVisible();
+  await page.getByRole("tab", { name: "Score Heatmap" }).click();
   await expect(
     page.getByRole("button", { name: "Relationships", exact: true }),
   ).toHaveCount(0);
@@ -124,7 +125,7 @@ test("v2 logo, rings, hierarchy nodes and high precision inference remain readab
     scores.questions.Q00.mean.toFixed(1),
   );
   await page
-    .getByRole("button", { name: "View internal statistical evidence" })
+    .getByRole("button", { name: "View statistical evidence" })
     .click();
   const modal = page.getByRole("dialog", {
     name: "Internal statistical evidence",
@@ -167,7 +168,7 @@ test("v2 logo, rings, hierarchy nodes and high precision inference remain readab
   }
 });
 
-test("all five IQ12 Notes categories load automatically with errors, recovery and real category parameters", async ({
+test("all four hierarchy IQ12 Notes categories load automatically with errors and recovery", async ({
   page,
 }) => {
   // A preserved older bootstrap label must not break category request membership.
@@ -189,7 +190,7 @@ test("all five IQ12 Notes categories load automatically with errors, recovery an
       .get("questions")!
       .split(",");
     requests.push(qs);
-    if (requests.length === 1) {
+    if (qs.join(",") === "Q01,Q02" && requests.length === 2) {
       await new Promise<void>((resolve) => {
         release = resolve;
       });
@@ -204,9 +205,9 @@ test("all five IQ12 Notes categories load automatically with errors, recovery an
   await page
     .getByRole("button", { name: "Score Analysis", exact: true })
     .click();
-  const cards = page.locator(".notes-grid > div");
-  await expect(cards).toHaveCount(5);
-  await expect(cards.nth(2)).toContainText("Individual Contribution");
+  const cards = page.locator(".hierarchy-notes-grid .score-note-card");
+  await expect(cards).toHaveCount(4);
+  await expect(cards.nth(1)).toContainText("Individual Contribution");
   await expect(cards.first().getByRole("status")).toContainText(
     "Generating notes",
   );
@@ -225,7 +226,7 @@ test("all five IQ12 Notes categories load automatically with errors, recovery an
     ["Q03", "Q04", "Q05", "Q06"],
     ["Q07", "Q08", "Q09", "Q10"],
     ["Q11", "Q12"],
-    ["Q00"],
+    ["Q01", "Q02"],
   ]);
 });
 
@@ -262,5 +263,5 @@ test("team managers see only their authorized row in the Home score heatmap", as
   await expect(table.locator("tbody td")).toHaveCount(13);
   await expect(
     page.locator(".team-score-map .section-description"),
-  ).toContainText("your authorized team");
+  ).toContainText("number of detections");
 });

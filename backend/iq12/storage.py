@@ -129,6 +129,19 @@ class Store:
         parts.extend(f"Saved note {i+1} ({n['saved_at']}):\n{n['text']}" for i,n in enumerate(notes))
         return "\n\n".join(parts), tuple(n["note_id"] for n in notes)
 
+    def preserved_pair_history(self, team_id, year, finding_id):
+        """Read historical pair records without moving them to a new trio."""
+        with self.db() as db:
+            snapshots = [dict(r) for r in db.execute(
+                "SELECT snapshot_id,created_at FROM ai_snapshots_v2 WHERE team_id=? AND year=? AND finding_id=? ORDER BY seq DESC",
+                (team_id, year, finding_id))]
+            events = [dict(r) for r in db.execute(
+                "SELECT kind,addressed,feedback,actor,created_at FROM events_v2 WHERE team_id=? AND year=? AND finding_id=? ORDER BY id DESC",
+                (team_id, year, finding_id))]
+        return {"state": self.detection_states(team_id, year).get(finding_id),
+                "notes": self.notes(team_id, year, finding_id), "events": events,
+                "messages": self.history(team_id, year, finding_id), "snapshots": snapshots}
+
     def team_note_context(self, team_id, year):
         """Preserve Score Analysis's existing team/year feedback context path."""
         scope_sql = "year=?" + ("" if team_id=="all" else " AND team_id=?")

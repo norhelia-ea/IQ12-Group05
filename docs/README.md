@@ -8,6 +8,7 @@ Navigation index created November 8, 2026. Documents remain in their existing lo
 - [Render setup](RENDER.md): existing service configuration and storage limitations.
 - [Local/Render V2 alignment](RENDER_V2_ALIGNMENT.md): intended alignment and verification boundary.
 - [Architecture](ARCHITECTURE.md): application responsibilities and boundaries.
+- [Approved Unique Relationship trios](UNIQUE_RELATIONSHIP_TRIOS.md): local extension, exact rules, counts, preservation and validation; not yet deployed by this task.
 
 The authoritative Goal Prompt is [Goal Prompt v2](../Goal%20Prompting/IQ12_Codex_Goal_Promp%20v2.docx), read together with subsequent explicitly approved decisions. Earlier phase reports and audits can describe superseded configurations. Do not treat a historical report, its test count, or a proposed decision as proof of current behavior or approval.
 
@@ -38,6 +39,8 @@ These records were written at different checkpoints. Consult their scope and dat
 - [Earlier audit attachment](../Codex%20Assumption.docx)
 
 ## AI and manager workflows
+
+- [Definitive Details / Suggested Questions — Phase 1](DEFINITIVE_AI_DETAILS_PHASE1.md): candidate implemented and measured; not accepted for adoption. Current version remains the default.
 
 - [AI-generated reports](AI_GENERATED_REPORTS.md)
 - [AI response and Suggested Questions quality](AI_QUALITY_IMPROVEMENTS.md)

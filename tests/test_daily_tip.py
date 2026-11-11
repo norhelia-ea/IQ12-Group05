@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 from iq12.ai.daily_tip import DailyTips
+from iq12.ai.model import GENERATION_MODEL, model_cache_key
 from iq12.storage import Store
 from test_api import client, login
 
@@ -87,7 +88,7 @@ def test_crashed_generation_requires_explicit_recovery(tmp_path):
     service, store, now, calls = fixture_service(tmp_path)
     with store.db() as db:
         db.execute("INSERT INTO daily_tips(day,status,owner,updated_at) VALUES (?,?,?,?)",
-                   ("2026-11-05", "generating", "old-worker", (now[0]-timedelta(minutes=6)).isoformat()))
+                   (model_cache_key("2026-11-05"), "generating", "old-worker", (now[0]-timedelta(minutes=6)).isoformat()))
     assert service.get()["status"] == "failed" and not calls
     assert service.get(retry=True)["status"] == "ready" and len(calls) == 1
 
@@ -120,7 +121,7 @@ def test_real_generation_path_validates_sources_and_safe_output(tmp_path, monkey
     monkeypatch.setattr(provider,"protect_text", lambda text:text)
     good = service.generate("2026-11-05")
     assert good["sources"][0]["page"] == 3 and good["corpus_fingerprint"] == "offline-fingerprint"
-    assert requests[0]["model"] == "gpt-5-mini" and closed == [True]
+    assert requests[0]["model"] == GENERATION_MODEL and closed == [True]
     assert "team" not in json.loads(requests[0]["input"])
     if bad == "unknown_source": output["source_ids"] = ["unknown"]
     elif bad == "brackets": output["tip"] += " [1]"
@@ -161,3 +162,18 @@ def test_additive_daily_tip_upgrade_preserves_every_existing_table_row(tmp_path)
         after={name:[tuple(r) for r in db.execute(f'SELECT * FROM "{name}"')] for name in names}
         assert db.execute('SELECT count(*) FROM daily_tips').fetchone()[0] == 0
     assert before == after
+
+
+def test_old_model_tip_is_preserved_but_not_reused_for_gpt54(tmp_path):
+    service, store, now, calls = fixture_service(tmp_path)
+    old = {"tip":"Historical GPT-5 mini tip.","model":"gpt-5-mini"}
+    with store.db() as db:
+        db.execute("INSERT INTO daily_tips(day,status,payload,updated_at) VALUES (?,?,?,?)",
+                   ("2026-11-05","ready",json.dumps(old),now[0].isoformat()))
+    result = service.get()
+    assert result["status"] == "ready" and calls == ["2026-11-05"]
+    with store.db() as db:
+        rows = {r["day"]:json.loads(r["payload"])["tip"] for r in db.execute(
+            "SELECT day,payload FROM daily_tips ORDER BY day")}
+    assert rows["2026-11-05"] == old["tip"]
+    assert rows[model_cache_key("2026-11-05")].startswith("Offline tip fixture")

@@ -216,19 +216,19 @@ def test_q00_prefers_its_actual_measurement_source_over_broad_outcome_research(f
 
 
 def test_overlapping_trio_question_plan_explores_distinct_combination(flow):
-    from iq12.ai.service import NOTES_PROMPT_VERSION
+    from iq12.ai.service import DETAILS_PROMPT_VERSION
     from iq12.contracts import V2_POLICY_VERSION
     from uuid import uuid4
     c,q,store,service,calls,_=flow
     inventory=DataRepository().analysis('WH-O01-T02',2025)['inventory']
     first=next(i for i in inventory if i['type']=='Connected Weakness' and i['questions']==['Q04','Q05','Q07'])
     other=next(i for i in inventory if i['type']=='Connected Weakness' and i['questions']==['Q04','Q05','Q08'])
-    store.save_snapshot_generation('test-overlap',first,{'snapshot_id':str(uuid4()),'questions':['Shared praise and care question?']},[],V2_POLICY_VERSION,NOTES_PROMPT_VERSION,service.retriever.fingerprint)
+    store.save_snapshot_generation('test-overlap',first,{'snapshot_id':str(uuid4()),'questions':['Shared praise and care question?']},[],V2_POLICY_VERSION,DETAILS_PROMPT_VERSION,service.retriever.fingerprint)
     context,_=service.context(other,'')
-    assert [p['purpose'] for p in context['question_plan']]==['experience','variation','priority']
+    assert [p['purpose'] for p in context['question_plan']]==['work_context_hypothesis','resource_or_process_hypothesis','communication_or_visibility_hypothesis']
     assert set(context['eligible_themes'])==set(other['questions'])
     assert context['related_suggestions'][0]['questions']==['Shared praise and care question?']
-    assert 'distinguish' in context['question_focus']
+    assert 'different plausible mechanisms' in context['question_focus']
     assert not calls
 
 

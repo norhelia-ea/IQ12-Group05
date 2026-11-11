@@ -70,11 +70,12 @@ sys.path[:0] = ['backend', '.']
 from pathlib import Path
 from iq12.config import RUNTIME, ORIGINAL_RUNTIME, WILLOWMERE_DIR, SESSION_COOKIE
 from iq12.data import DataRepository
-from iq12.analytics import QUALIFICATION_POLICY
+from iq12.analytics import QUALIFICATION_POLICY, map_issues
 from data_generation.candidate_analysis import summarize_inventory
 import pandas as pd
 repo=DataRepository()
-expected=pd.read_csv('tests/fixtures/validated_v2_context_counts.csv')
+expected=pd.read_csv('tests/fixtures/unique_trio_v2_context_counts.csv')
+legacy_expected=pd.read_csv('tests/fixtures/validated_v2_context_counts.csv')
 assert RUNTIME == ORIGINAL_RUNTIME / 'local-v2'
 assert SESSION_COOKIE == 'iq12_v2_local_session'
 assert WILLOWMERE_DIR.name == 'outputs' and WILLOWMERE_DIR.parent.name == 'varied_correlations_v2'
@@ -83,14 +84,18 @@ assert QUALIFICATION_POLICY.unique_adjustment == 'BH' and QUALIFICATION_POLICY.b
 rows=[]
 for team in repo.teams:
  for year in range(2022,2027):
-  counts=summarize_inventory(repo.analysis(team['team_id'],year)['inventory'])
+  inventory=repo.analysis(team['team_id'],year)['inventory']
+  legacy=map_issues([i for i in inventory if not (i['type']=='Unique Relationship' and len(i['questions'])==3)])
+  old=legacy_expected[(legacy_expected.team_id==team['team_id'])&(legacy_expected.year==year)].iloc[0]
+  assert all(value==old[key] for key,value in summarize_inventory(legacy).items())
+  counts=summarize_inventory(inventory)
   prior=expected[(expected.team_id==team['team_id'])&(expected.year==year)].iloc[0]
   assert all(value==prior[key] for key,value in counts.items()),(team['team_id'],year)
   rows.append(counts)
 keys=['displayed_score_difference','displayed_unique_relationship','displayed_connected_strength','displayed_connected_weakness','three_node_detections','distinct_progress_items']
-assert [sum(r[k] for r in rows) for k in keys]==[382,584,58,71,55,792]
+assert [sum(r[k] for r in rows) for k in keys]==[382,528,58,71,325,736]
 nursing=repo.analysis('WH-O01-T01',2026)['inventory']
-assert summarize_inventory(nursing)['distinct_progress_items']==22
+assert summarize_inventory(nursing)['distinct_progress_items']==16
 # Exercise the actual HTTPS API with isolated V2 state; no normal Store is opened.
 import tempfile
 import iq12.storage as storage
@@ -115,12 +120,12 @@ with tempfile.TemporaryDirectory(prefix='iq12-hosted-v2-') as folder:
   assert health['local_profile']=='validated-v2'
   assert health['qualification_policy']['bh_family_size']==78
   assert health['dataset_sha256']['willowmere']=='c3e8fe506c16059fcabb10900224c6015cc63fa01764a4f5dc637cd7f165b149'
-print(json.dumps({'contexts':len(rows),'progress':792,'nursing_2026':22}))
+print(json.dumps({'contexts':len(rows),'progress':736,'nursing_2026':16}))
 """
     result=subprocess.run([sys.executable,'-B','-c',code],cwd=ROOT,
         env={**os.environ,'PYTHONDONTWRITEBYTECODE':'1','IQ12_LOCAL_PROFILE':'validated-v2','RENDER':'true','IQ12_DISABLE_LIVE_AI':'1'},
         text=True,capture_output=True,check=True)
-    assert json.loads(result.stdout)=={'contexts':55,'progress':792,'nursing_2026':22}
+    assert json.loads(result.stdout)=={'contexts':55,'progress':736,'nursing_2026':16}
 
 
 def test_health_exposes_only_safe_release_and_dataset_identity(monkeypatch):

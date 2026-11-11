@@ -6,6 +6,9 @@ from .analytics import analyze, percentile, correlation_matrix
 
 
 class DataRepository:
+    # Canonical label for the existing UI's healthcare / pooled-response comparison.
+    benchmark_label = "Healthcare benchmark (pooled employee responses)"
+
     def __init__(self):
         self.tables = {}
         for kind in ["willowmere", "benchmark"]:

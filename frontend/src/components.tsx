@@ -284,7 +284,7 @@ export function Network({
           <circle className="relationship-node" cx={x} cy={y} r={(compact?27:34)*s} fill={hierarchyPalette(meta.hierarchy).fill} stroke="#65735b" strokeWidth="2"/>
           <circle cx={x} cy={y} r={(compact?23:29)*s} fill="none" stroke={hierarchyPalette(meta.hierarchy).stroke}/>
           <text x={x} y={y+7*s} textAnchor="middle" className="node-id">{q}</text>
-          <foreignObject x={x-w/2} y={top?8*s:(compact?y+40*s:qs.length===3&&i===0?8*s:y+44*s)} width={w} height={compact?captionHeight:110*s}>
+          <foreignObject x={x-w/2} y={top?8*s:(compact?y+40*s:y+44*s)} width={w} height={compact?captionHeight:110*s}>
             <div className="relationship-node-caption">
               <span className="node-label">{meta.short}</span>
               <span style={{color:scoreColor(score.team_mean)}}>Score {format(score.team_mean)}</span>

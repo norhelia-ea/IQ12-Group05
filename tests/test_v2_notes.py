@@ -89,8 +89,8 @@ def test_cached_generation_and_refresh_create_immutable_context_versions(flow):
     snapshot=store.snapshot(q['team_id'],q['year'],q['finding_id'],link)
     assert snapshot['details']==output
     assert snapshot['note_ids']==[note['note_id']]
-    from iq12.ai.service import NOTES_PROMPT_VERSION
-    assert snapshot['policy_version']=='iq12-v2' and snapshot['prompt_version']==NOTES_PROMPT_VERSION
+    from iq12.ai.service import DETAILS_PROMPT_VERSION
+    assert snapshot['policy_version']=='iq12-v2' and snapshot['prompt_version']==DETAILS_PROMPT_VERSION
     assert snapshot['corpus_fingerprint']=='test-corpus-v1'
     assert len(store.notes(q['team_id'],q['year'],q['finding_id']))==1
 
@@ -146,7 +146,9 @@ def test_snapshot_and_notes_are_team_year_detection_scoped(flow):
     other={**q,'year':2025,'finding_id':q['finding_id'].replace(':2026:',':2025:')}
     assert c.get('/api/notes',params=other).json()['notes']==[]
     assert c.get('/api/ai/snapshots/'+first['snapshot_id'],params=other).status_code==404
-    assert c.get('/api/ai/snapshots/not-a-snapshot',params=q).status_code==404
+    fallback=c.get('/api/ai/snapshots/not-a-snapshot',params=q)
+    assert fallback.status_code==200
+    assert fallback.json()['snapshot_id']==first['snapshot_id'] and fallback.json()['context_notice']
     c.post('/api/access/WH-O01-T02',json={'enabled':True})
     login(c,'WH-O01-T02')
     assert c.get('/api/notes',params=q).status_code==403

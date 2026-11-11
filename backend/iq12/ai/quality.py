@@ -2,13 +2,15 @@
 from difflib import SequenceMatcher
 from itertools import combinations
 import re
+import json
+from pathlib import Path
 from .client import AIUnavailable
 
 NUMBER=re.compile(r'(?<![\w.])[+-]?(?:\d+\.\d+|\.\d+)(?!\w)(?!\.\d)')
 TECHNICAL=re.compile(r'(?:\balpha|α|\bq|\bp(?:[- ]value)?|\bz(?:[- ]statistic)?|\bt[- ]statistic|\bdf|degrees of freedom|standard error|confidence (?:level|interval))\s*(?:is|of|equals|:|=)?\s*$',re.I)
 CORRELATION=re.compile(r'(?:\br|ρ|Pearson(?: correlation)?|correlation(?: coefficient)?)\s*(?:is|of|equals|:|=)?\s*$',re.I)
 
-def display_numbers(text):
+def display_numbers(text, descriptive_digits=1):
     """Comparisons/p-values/constants stay exact; descriptive r uses two decimals.
 
     Recognizable descriptive means/gaps/ratings use one; unclassified numbers stay exact.
@@ -25,8 +27,8 @@ def display_numbers(text):
             return match.group()
         if CORRELATION.search(left):
             digits=2
-        elif re.search(r'(?:\bmean|\baverage|\brating|\bscore|\bgap|\bpercentile|\bpercent|\bpercentage)\s*(?:is|of|equals|:|=)?\s*$',left,re.I):
-            digits=1
+        elif re.search(r'(?:\bmean|\baverage|\brating|\bscore|\bgap|\bbenchmark|\bpercentile|\bpercent|\bpercentage)\s*(?:mean\s*)?(?:is|of|equals|:|=)?\s*$',left,re.I):
+            digits=descriptive_digits
         else:
             return match.group()  # Never guess whether an unclassified number is a constant.
         value=float(match.group())
@@ -72,24 +74,33 @@ def history_edit_only(message,history,displayed_ai=None):
 
 PURPOSES={
  'Connected Weakness':[
-  ('experience','A specific work experience involving at least two included themes, without assuming a difficulty.'),
-  ('variation','An exception or variation in that joint experience; allow no connection or a different experience.'),
+  ('experience','A concrete recent work experience relevant to the included themes; do not assume a difficulty.'),
+  ('obstacle','What, if anything, gets in the way in the employee experience; do not assume a cause or a specific problem.'),
+  ('variation','Where or when the experience is harder; use open wording, not different from usual.'),
   ('priority','What the employee would most like the manager to understand or consider about that combination; no predicted effects.')],
  'Connected Strength':[
-  ('experience','A concrete example of the included strengths being experienced together, if any.'),
-  ('variation','Conditions or exceptions: when that valued joint experience is less available or different.'),
+  ('experience','A concrete recent experience relevant to the included strengths; do not assume events occurred together.'),
+  ('variation','Where or when the experience is felt more or less; do not use different from usual.'),
+  ('values','What the employee values about these experiences, without assuming a positive answer.'),
   ('sustain','A specific existing practice the employee values and would want sustained, without presuming it caused the scores.')],
  'Unique Relationship':[
-  ('experience','Whether and how the two experiences coexist or differ for this employee; no connection is a valid answer.'),
+  ('experience','Whether and how the included experiences coexist or differ for this employee; no connection is a valid answer.'),
   ('variation','A work situation or exception that distinguishes that association; do not assume it is good, bad, or causal.'),
-  ('priority','The team-specific context the employee wants understood about the two experiences, without asking them to explain benchmark statistics.')],
+  ('priority','The team-specific context the employee wants understood about the included experiences, without asking them to explain benchmark statistics.')],
  'Score Difference':[
   ('experience','A recent concrete experience with the one selected survey-item theme; do not presume the employee shares the average.'),
   ('variation','Variation or an exception in that one experience, allowing both favorable and unfavorable accounts.'),
   ('priority','The employee perspective or practical priority the manager should understand about that one item.')],
 }
 
-def question_plan(item):
+def question_plan(item,*,candidate=True):
+    if not candidate:
+        # Measured current guidance is prompt data, not predefined AI answers.
+        plans=json.loads(Path(__file__).with_name('details_current_purposes.json').read_text())
+        plan=[dict(p) for p in plans.get(item['type'],[])]
+        if item['type']=='Score Difference' and not all(s['gap']>0 for s in item['scores'].values()):
+            plan[2]={'number':3,'purpose':'priority','conversation_angle':'The employee perspective or practical priority the manager should understand about that one item.'}
+        return plan
     roles=list(PURPOSES.get(item['type'],[]))
     if item['type']=='Score Difference' and all(s['gap']>0 for s in item['scores'].values()):
         roles[2]=('sustain','An existing practice the employee values and wants retained for this single theme, if any.')
@@ -152,7 +163,7 @@ def validate_descriptive_notes(prose):
                 raise AIUnavailable('Descriptive IQNotes implied an item-to-item statistical relationship without a supplied detection. Previous output was preserved; no automatic retry was made.')
 
 
-def validate_evidence_language(prose):
+def validate_evidence_language(prose,*,expanded=False):
     """Fail closed on bounded, confirmed unsupported team-result interpretations."""
     for field in ('what_it_means','why_it_matters','potential_impact'):
         for sentence in re.split(r'(?<=[.!?])\s+',prose[field]):
@@ -162,10 +173,42 @@ def validate_evidence_language(prose):
             causal_negated=causal and re.search(r'\b(?:not|cannot|never|no)\b',sentence[:causal.end()],re.I)
             if causal and not causal_negated:
                 raise AIUnavailable('The AI implied a causal effect unsupported by the supplied analysis. Previous output was preserved; no automatic retry was made.')
+            if expanded:
+                # Non-greedy: a later disclaimer must not excuse an earlier
+                # affirmative causal claim. Explicit verb forms avoid nouns
+                # such as "drivers" found in the saved-output audit.
+                claim=re.search(r'\b(?:practices?|routines?|combinations?|interventions?|experiences?)\b[^.!?\n]{0,160}?\b(?:produc(?:e[ds]?|ing)|caus(?:e[ds]?|ing)|driv(?:e[sn]?|ing)|shap(?:e[ds]?|ing)|influenc(?:e[ds]?|ing)|contribut(?:e[ds]?|ing)\s+to|(?:lead(?:s|ing)?|led)\s+to|result(?:s|ed|ing)?\s+in)\b',sentence,re.I)
+                denial=claim and re.search(r"\b(?:not|cannot|never|no evidence|doesn.t|without assuming|rather than assigning)\b",sentence[:claim.end()],re.I)
+                if claim and not denial:
+                    raise AIUnavailable('The AI implied a causal effect unsupported by the supplied analysis. Previous output was preserved; no automatic retry was made.')
             event_count=re.search(r'\b(?:fewer|more|less frequent|more frequent)\s+(?:recent\s+|progress\s+|development\s+|learning\s+){0,3}(?:talks|conversations|opportunities|resources|materials|equipment)\b',sentence,re.I)
             attributed=re.search(r'\b(?:reported|described|said|observed|manager note|employee observation)\b',sentence,re.I)
             if event_count and not (negated or attributed):
                 raise AIUnavailable('The AI inferred workplace event counts from survey ratings. Previous output was preserved; no automatic retry was made.')
+
+
+def validate_detection_presentation(prose):
+    """Additional Phase 1 guards, scoped to Details; never rewrite saved text."""
+    if re.search(r"\b(?:the manager|manager's|managers')\b",prose['potential_impact'],re.I):
+        raise AIUnavailable('Potential Impact referred to the reader as a manager instead of addressing them directly. Previous output was preserved; no automatic retry was made.')
+    for question in prose['questions']:
+        if re.match(r'^\s*(?:#{1,6}\s|\*\*|[-*]\s|\d+[.)]\s|[A-Za-z][\w /-]{0,50}:\s)',question):
+            raise AIUnavailable('The AI questions contained titles instead of plain employee-facing questions. Previous output was preserved; no automatic retry was made.')
+
+
+def detection_quality_metrics(prose,*,has_manager_notes=False):
+    """Informational checks only; lexical heuristics are not human review."""
+    questions=prose.get('questions',[])
+    lengths=[len(re.findall(r"\b[\w'-]+\b",q)) for q in questions]
+    a,b=semantic_tokens(prose.get('why_it_matters','')),semantic_tokens(prose.get('potential_impact',''))
+    situations=re.compile(r'\b(?:short[- ]staffed|short staffing|staffing|recent changes|heavy workload)\b',re.I)
+    starts=[' '.join(re.findall(r'\w+',q.casefold())[:2]) for q in questions]
+    return {'section_words':{f:len(re.findall(r"\b[\w'-]+\b",prose.get(f,''))) for f in ('what_it_means','why_it_matters','potential_impact')},
+            'question_words':lengths,'question_length_ratio':max(lengths)/min(lengths) if lengths and min(lengths)>0 else None,
+            'impact_matters_word_overlap':len(a&b)/len(a|b) if a|b else 0,
+            'situation_terms_without_notes':[i+1 for i,q in enumerate(questions) if not has_manager_notes and situations.search(q)],
+            'repeated_question_starts':len(starts)!=len(set(starts)),
+            'review_required':'Metrics are screening aids, not a semantic or usefulness judgment.'}
 
 
 def brief_finding_request(message):

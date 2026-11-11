@@ -26,7 +26,7 @@ import {
   UserRoundX,
   X,
 } from "lucide-react";
-import { api, params } from "./api";
+import { api, params, APIError } from "./api";
 import type {
   Analysis,
   Bootstrap,
@@ -51,7 +51,7 @@ import {
   typeDescriptions,
 } from "./components";
 import "./style.css";
-import { TeamScoreHeatmap } from "./TeamScoreHeatmap";
+import { DetectionHeatmap, TeamScoreHeatmap } from "./TeamScoreHeatmap";
 import {
   ordinal,
   displayedRelationships,
@@ -64,13 +64,33 @@ import {
 } from "./presentation";
 import { useDetectionAI } from "./useDetectionAI";
 
-import {CalculationHelp, ScoreNotesCard, RelationshipHistory} from "./CompletionPanels";
+import {CalculationHelp, ScoreNotesCard, RelationshipHistory, ContainedPairHistory} from "./CompletionPanels";
 import {useScoreNotes} from "./useScoreNotes";
 
 import { ReportLauncher } from "./Report";
 import { DailyTip, useDailyTip } from "./DailyTip";
 
 type Page = "Home" | "Score Analysis" | "Engagement Progress";
+type RecentDetection = {teamId:string;year:number;findingId:string;question:string;type:string;questions:string[]};
+type ChatIssue = {
+  message: string;
+  retry: boolean;
+  kind: "busy" | "session" | "network" | "unavailable" | "stale" | "other";
+};
+
+export function describeChatError(error: unknown): ChatIssue {
+  if (!(error instanceof APIError)) {
+    return {message:"IQ12 couldn't reach the server. Check your connection and try again.",retry:true,kind:"network"};
+  }
+  const text=error.message.toLowerCase();
+  if (error.status===401) return {message:"Your session ended. Select your manager profile again to continue.",retry:false,kind:"session"};
+  if (error.code==="ai_busy" || error.status===409 && text.includes("request")) return {message:"IQ12 is busy finishing another request. Try again in a moment.",retry:true,kind:"busy"};
+  if (error.status===404 || error.status===409 && (text.includes("finding") || text.includes("shown"))) return {message:"This finding is no longer shown for the selected team and year. Choose another pattern.",retry:false,kind:"stale"};
+  if (error.status===502 || error.status===504) return {message:"IQ12 couldn't reach the server. Check your connection and try again.",retry:true,kind:"network"};
+  if (error.status===503 && /credential|api key|authentication|assistant isn't available/.test(text)) return {message:"The AI assistant isn't available right now. Statistics and saved notes still work.",retry:false,kind:"unavailable"};
+  if (error.status===503) return {message:"IQ12 couldn't produce a reliable answer this time. Your message is still in the box, try again.",retry:true,kind:"unavailable"};
+  return {message:"IQ12 couldn't complete that message. Your text is still in the box, so you can try again.",retry:true,kind:"other"};
+}
 function App() {
   const [compactNavigation,setCompactNavigation]=useState(()=>window.matchMedia('(max-width: 900px)').matches);
   useEffect(()=>{
@@ -92,10 +112,15 @@ function App() {
   const [busy, setBusy] = useState(false),
     [saving, setSaving] = useState(false);
   const [lookback,setLookback]=useState<number|null>(null);
+  const [homeResultView,setHomeResultView]=useState<"detections"|"scores">("detections");
   const scoreVisited=useRef(false);
   const [notePreview, setNotePreview] = useState<SavedNote | null>(null);
   const [messages, setMessages] = useState<Message[]>([]),
     [message, setMessage] = useState("");
+  const [chatError,setChatError]=useState<ChatIssue|null>(null);
+  const [chatNotice,setChatNotice]=useState("");
+  const [chatRetryText,setChatRetryText]=useState("");
+  const chatAlertRef=useRef<HTMLDivElement>(null);
   const [evidence, setEvidence] = useState<any>(null),
     [questionModal, setQuestionModal] = useState(""),
     [access, setAccess] = useState<Team[] | null>(null);
@@ -104,8 +129,8 @@ function App() {
   } | null>(null);
   const [overview, setOverview] = useState<
       { team: Team; analysis: Analysis }[]
-    >([]),
-    [activity, setActivity] = useState<any[]>([]);
+    >([]);
+  const [recentFindings,setRecentFindings]=useState<RecentDetection[]>([]);
   const {values: scoreNotes, status: scoreNoteStatus, generate: generateScoreNotes, forTeam: scoreNotesForTeam, statusForTeam: scoreNoteStatusForTeam} = useScoreNotes({
     enabled: Boolean(boot) && page === "Score Analysis" && !loading && scores?.team_id === team && scores?.year === year,
     profile: boot?.profile ?? "", team, year, questions: boot?.questions ?? [],
@@ -165,9 +190,8 @@ function App() {
     if (!boot || page !== "Home") return;
     let live = true;
     setOverview([]);
-    setActivity([]);
     Promise.all(
-      boot.teams.filter(t=>team==="all" || t.team_id===team).map(async (t) => ({
+      boot.teams.map(async (t) => ({
         team: t,
         analysis: await api<Analysis>("/analysis?" + params(t.team_id, year)),
       })),
@@ -176,9 +200,6 @@ function App() {
         if (live) setOverview(x);
       })
       .catch((e) => { if (live) setError(e.message); });
-    api<any[]>("/activity?" + params(team, year)).then((x) => {
-      if (live) setActivity(x);
-    }).catch((e) => { if (live) setError(e.message); });
     return () => {
       live = false;
     };
@@ -198,8 +219,27 @@ function App() {
     (i) => i.type !== "Score Difference",
   );
   const scoreFinding = relevant.find((i) => i.type === "Score Difference");
+  const selectedQuestionIndex=boot?.questions.findIndex(item=>item.id===question) ?? -1;
+  const nextQuestion=boot && selectedQuestionIndex>=0 ? boot.questions[selectedQuestionIndex+1]?.id : undefined;
   const active: Finding | undefined =
     pattern < 0 ? scoreFinding : relationshipPatterns[pattern];
+  useEffect(()=>{
+    if(!boot)return;
+    try {
+      const saved=JSON.parse(localStorage.getItem(`iq12-recent-detections:${boot.profile}`)??'[]');
+      setRecentFindings(Array.isArray(saved)?saved.filter(row=>row && typeof row.findingId==='string').slice(0,3):[]);
+    } catch {setRecentFindings([]);}
+  },[boot?.profile]);
+  useEffect(()=>{
+    if(!boot || page!=="Engagement Progress" || !active?.displayed || loading)return;
+    const visit:RecentDetection={teamId:team,year,findingId:active.id,question,type:active.type,questions:active.questions};
+    setRecentFindings(previous=>{
+      if(previous[0]?.findingId===visit.findingId)return previous;
+      const next=[visit,...previous.filter(row=>row.findingId!==visit.findingId)].slice(0,3);
+      localStorage.setItem(`iq12-recent-detections:${boot.profile}`,JSON.stringify(next));
+      return next;
+    });
+  },[boot?.profile,page,active?.id,team,year,question,loading]);
   useEffect(() => {
     if (!resumeTarget || loading || !analysis || analysis.team_id !== resumeTarget.team ||
         analysis.year !== resumeTarget.year || team !== resumeTarget.team ||
@@ -235,6 +275,9 @@ function App() {
   useEffect(() => {
     setMessages([]);
     setMessage("");
+    setChatError(null);
+    setChatNotice("");
+    setChatRetryText("");
     if (!active) return;
     let live = true;
     api<Message[]>("/ai/history?" + params(team, year, active.id))
@@ -242,12 +285,17 @@ function App() {
         if (live) setMessages(data);
       })
       .catch((e) => {
-        if (live) setError(e.message);
+        if (live) setChatError(describeChatError(e));
       });
     return () => {
       live = false;
     };
   }, [active?.id, team, year]);
+  useEffect(()=>{
+    setChatError(null);
+    setChatNotice("");
+    setChatRetryText("");
+  },[team,year,question,active?.id]);
   useEffect(() => {
     setNotePreview(null);
   }, [active?.id]);
@@ -271,17 +319,29 @@ function App() {
       setSaving(false);
     }
   }
-  async function send() {
-    if (!active || !message.trim() || busy) return;
+  async function send(explicitText?:string, allowBusyRetry=true) {
+    const draft=explicitText ?? message;
+    if (!active || !draft.trim() || busy || notesAI.loading || notesAI.generating) return;
     setBusy(true);
-    setError("");
-    const text = message;
+    setChatError(null);
+    const text = draft;
+    setChatRetryText(text);
     const requestScope = chatScope.current;
+    const activeQuestion=active.questions.includes(question) ? question : active.questions[0];
     try {
-      const result = await api<{ answer: string; citations: Citation[] }>(
+      const request=()=>api<{ answer: string; citations: Citation[]; context_notice?:string|null }>(
         "/ai/chat?" + params(team, year, active.id),
-        { message: text, question, ...(generated?.snapshot_id ? { snapshot_id: generated.snapshot_id } : {}) },
+        { message: text, question:activeQuestion, ...(generated?.snapshot_id ? { snapshot_id: generated.snapshot_id } : {}) },
       );
+      let result;
+      try { result=await request(); }
+      catch(e) {
+        if (allowBusyRetry && e instanceof APIError && e.code==="ai_busy") {
+          await new Promise(resolve=>window.setTimeout(resolve,e.retryAfter*1000));
+          if (chatScope.current!==requestScope) return;
+          result=await request();
+        } else throw e;
+      }
       if (chatScope.current !== requestScope) return;
       setMessages((p) => [
         ...p,
@@ -293,12 +353,21 @@ function App() {
         },
       ]);
       setMessage((draft) => (draft === text ? "" : draft));
+      setChatError(null);
+      setChatRetryText("");
+      if (result.context_notice) {
+        setChatNotice(result.context_notice);
+        void notesAI.reload();
+      }
     } catch (e) {
-      if (chatScope.current === requestScope) setError((e as Error).message);
+      if (chatScope.current === requestScope) setChatError(describeChatError(e));
     } finally {
       setBusy(false);
     }
   }
+  useEffect(()=>{
+    if(chatError || chatNotice) chatAlertRef.current?.scrollIntoView({behavior:"smooth",block:"nearest"});
+  },[chatError,chatNotice]);
   async function openEvidence() {
     if (!active) return;
     try {
@@ -349,7 +418,7 @@ function App() {
   ];
   const upNext = questionOrder
     .flatMap((q) =>
-      overview.flatMap(({ team: t, analysis: a }) => {
+      currentOverview.flatMap(({ team: t, analysis: a }) => {
         const next = a.inventory.find(
           (i) =>
             i.questions.includes(q) &&
@@ -363,6 +432,7 @@ function App() {
       (x, i, all) => all.findIndex((v) => v.finding.id === x.finding.id) === i,
     )
     .slice(0, 3);
+  const lastDetections = recentFindings.filter(entry=>boot?.teams.some(item=>item.team_id===entry.teamId));
   return (
     <div className="app-shell">
       <aside className="sidebar">
@@ -474,14 +544,14 @@ function App() {
           <div className="mobile-daily-tip"><DailyTip state={dailyTip} /></div>
           <div className="page-heading">
             <div>
-              <div className="eyebrow">Discover. Understand. Improve.</div>
+              <div className="eyebrow">Connect. Understand. Improve.</div>
               <h1>{page}</h1>
               <p>
                 {page === "Engagement Progress"
                   ? "Turn your team’s engagement patterns into meaningful conversations."
                   : page === "Score Analysis"
                     ? "A clearer picture of your employee experience."
-                    : "Welcome back! Continue where you left off, make progress on a different team, or look at topline results with IQ12"}
+                    : "Welcome back! Continue where you left off, make progress on a different team, or look at topline results with IQ12."}
               </p>
             </div>
             <div className="filters">
@@ -689,6 +759,10 @@ function App() {
                             ? "Question overview"
                             : `${pattern + 1} of ${relationshipPatterns.length} relationship patterns`}
                         </span>
+                        {active && pattern >= 0 && (
+                          <RelationshipHistory team={team} year={year} finding={active}
+                            onSelect={(selectedYear, findingId) => resumeFinding(team, selectedYear, findingId, active.questions[0])} />
+                        )}
                       </div>
                     </div>
                     {pattern < 0 ? (
@@ -776,8 +850,8 @@ function App() {
                           <span>{active.questions.join(" + ")}</span>
                           <p>{typeDescriptions[active.type]}</p>
                         </div>
+                        {active.type === "Unique Relationship" && active.questions.length === 3 && <p className="muted">All three pairs differ from their benchmark correlations in the same direction. This groups pairwise findings; it is not a joint three-variable test.</p>}
                         <Network finding={active} questions={boot.questions} />
-                        <RelationshipHistory team={team} year={year} finding={active}/>
                         <div className="network-footnote">
                           Relationships describe associations, not causal
                           directions.
@@ -800,17 +874,14 @@ function App() {
                           : "Previous pattern"}
                       </button>
                       <button
-                        className="return-button"
-                        onClick={() => setPattern(-1)}
-                      >
-                        Return to question
-                      </button>
-                      <button
                         className="primary-button"
-                        disabled={pattern + 1 >= relationshipPatterns.length}
-                        onClick={() => setPattern((p) => p + 1)}
+                        disabled={pattern + 1 >= relationshipPatterns.length && !nextQuestion}
+                        onClick={() => {
+                          if(pattern+1<relationshipPatterns.length)setPattern(p=>p+1);
+                          else if(nextQuestion){setQuestion(nextQuestion);setPattern(-1);}
+                        }}
                       >
-                        Next pattern <ArrowRight size={16} />
+                        {pattern + 1 < relationshipPatterns.length ? "Next pattern" : "Next question"} <ArrowRight size={16} />
                       </button>
                     </div>
                     {active && boot.profile === "coordinator" && (
@@ -819,7 +890,7 @@ function App() {
                         onClick={openEvidence}
                       >
                         <ChartNoAxesCombined size={14} />
-                        View internal statistical evidence
+                        View statistical evidence
                       </button>
                     )}
                   </section>
@@ -876,6 +947,12 @@ function App() {
                             >
                               Retry AI generation
                             </button>
+                          </div>
+                        )}
+                        {notesAI.notice && (
+                          <div className="snapshot-banner" role="status">
+                            {notesAI.notice}
+                            <button className="text-button" onClick={notesAI.clearNotice}>Dismiss</button>
                           </div>
                         )}
                         {notesAI.pending &&
@@ -975,6 +1052,9 @@ function App() {
                             <p>{notesAI.preserved_feedback.feedback}</p>
                           </details>
                         )}
+                        {active.type === "Unique Relationship" && active.questions.length === 3 && (
+                          <ContainedPairHistory key={`pair-history-${active.id}`} team={team} year={year} finding={active}/>
+                        )}
                         <details className="saved-notes" key={active.id}>
                           <summary>
                             {notesAI.notes.length
@@ -1028,18 +1108,26 @@ function App() {
                         )}
                         <div className="feedback-row">
                           <label htmlFor="feedback">
-                            Conversation notes{" "}
+                            Understand this detection{" "}
                             <small>
                               Optional · shared with authorized managers of this
                               team
                             </small>
                           </label>
+                          <button
+                            type="button"
+                            className="quick-understand"
+                            disabled={busy || notesAI.loading || notesAI.generating}
+                            onClick={()=>void send("Help me understand this finding")}
+                          >
+                            Help me understand this finding <ArrowUpRight size={12}/>
+                          </button>
                           <textarea
                             id="feedback"
                             value={notesAI.draft}
                             onChange={(e) => notesAI.setDraft(e.target.value)}
                             aria-describedby="feedback-privacy"
-                            placeholder="Ask about this finding, or let IQ12 know what you already know to help improve generated responses."
+                            placeholder="Ask about this finding, or let IQ12 know any information you already have to help improve generated notes and questions."
                             maxLength={4000}
                           />
                           <small id="feedback-privacy" className="muted">Keep notes free of employee names and sensitive information.</small>
@@ -1135,6 +1223,21 @@ function App() {
                           </p>
                         )}
                       </section>
+                      {(chatError || chatNotice) && (
+                        <div
+                          ref={chatAlertRef}
+                          className={`chat-alert ${chatError ? "chat-alert-error" : "chat-alert-info"}`}
+                          role={chatError ? "alert" : "status"}
+                        >
+                          <CircleHelp size={18}/>
+                          <span>{chatError?.message ?? chatNotice}</span>
+                          <div>
+                            {chatError?.retry && <button className="secondary-button" onClick={()=>void send(chatRetryText,false)}>Retry</button>}
+                            {chatError?.kind==="session" && <button className="secondary-button" onClick={()=>{const select=document.querySelector<HTMLSelectElement>('[aria-label="Manager view"]');select?.focus();select?.showPicker?.();}}>Select manager profile</button>}
+                            <button className="icon-button" aria-label="Dismiss chat message" onClick={()=>{setChatError(null);setChatNotice("");}}><X size={16}/></button>
+                          </div>
+                        </div>
+                      )}
                       <section className="panel chat-panel">
                         <div className="section-header">
                           <h3>
@@ -1147,16 +1250,15 @@ function App() {
                           </span>
                         </div>
                         <p className="section-description">
-                          Explore this finding, add context, or develop a better
-                          follow-up question.
+                          Ask the questions above. Then add your notes or context
+                          to help shape more suggested questions.
                         </p>
                         <div className="chat-prompts">
                           {[
-                            "Help me understand this finding",
                             "What should I ask my team?",
                             "Help me explore our conversation feedback",
                           ].map((t) => (
-                            <button key={t} onClick={() => setMessage(t)}>
+                            <button key={t} disabled={notesAI.loading || notesAI.generating} onClick={() => setMessage(t)}>
                               {t}
                               <ArrowUpRight size={12} />
                             </button>
@@ -1201,8 +1303,8 @@ function App() {
                           <button
                             className="primary-button"
                             aria-label="Send message"
-                            disabled={busy || !message.trim()}
-                            onClick={send}
+                            disabled={busy || notesAI.loading || notesAI.generating || !message.trim()}
+                            onClick={()=>void send()}
                           >
                             {busy ? (
                               <LoaderCircle size={17} className="spin" />
@@ -1212,7 +1314,7 @@ function App() {
                           </button>
                         </div>
                         <small id="chat-keyboard-hint">
-                          Enter to send · Shift + Enter for a new line
+                          {notesAI.loading || notesAI.generating ? "IQ12 is preparing this finding's details…" : "Enter to send · Shift + Enter for a new line"}
                         </small>
                         <div className="ai-disclaimer">
                           AI supports exploration. Your judgment and your team’s
@@ -1340,16 +1442,12 @@ function App() {
                             <th>AVERAGE SCORE</th>
                             <th>CHANGE</th>
                             <th>HEALTHCARE PERCENTILE <CalculationHelp label="How question percentile is calculated" text="100 × (reference units below this unrounded question mean + half of tied units) ÷ 20. Equal organization weighting, or exact-role team weighting, one team per organization."/></th>
-                            <th>IQ¹² NOTES</th>
                             <th>DETAILS</th>
                           </tr>
                         </thead>
                         <tbody>
                           {boot.questions.map((q) => {
                             const score = scores.questions[q.id];
-                            const group=hierarchyLabel(q.hierarchy);
-                            const groupQuestions=boot.questions.filter(x=>hierarchyLabel(x.hierarchy)===group);
-                            const firstInGroup=groupQuestions[0].id===q.id;
                             const prior = scores.history.find(
                               (h) => h.year === comparisonYear,
                             )?.questions[q.id];
@@ -1393,14 +1491,13 @@ function App() {
                                     {ordinal(score.percentile)}
                                   </span>
                                 </td>
-                                {firstInGroup && <td rowSpan={groupQuestions.length} className="group-notes-cell"><div className="notes-grid"><ScoreNotesCard key={`${team}:${year}:${group}`} group={group} note={scoreNotes[group]} status={scoreNoteStatus[group]} busy={busy || !!scoreNoteStatus[group]?.loading} generate={refresh=>void generateScoreNotes(group,refresh)}/></div></td>}
                                 <td>
                                   <button
-                                    className="icon-button"
+                                    className="primary-button view-details-button"
                                     aria-label={`View ${q.id} details`}
                                     onClick={() => setQuestionModal(q.id)}
                                   >
-                                    <ArrowUpRight size={18} />
+                                    View More Details
                                   </button>
                                 </td>
                               </tr>
@@ -1408,6 +1505,13 @@ function App() {
                           })}
                         </tbody>
                       </table>
+                    </div>
+                  </section>
+                  <section className="panel hierarchy-notes" aria-labelledby="hierarchy-notes-heading">
+                    <div className="section-header"><div><h2 id="hierarchy-notes-heading">IQ<sup>12</sup> notes</h2><p className="section-description">Concise context for each engagement hierarchy in the selected team and survey year.</p></div></div>
+                    <div className="overall-satisfaction-note"><ScoreNotesCard key={`${team}:${year}:Overall Satisfaction`} group="Overall Satisfaction" note={scoreNotes["Overall Satisfaction"]} status={scoreNoteStatus["Overall Satisfaction"]} busy={busy || !!scoreNoteStatus["Overall Satisfaction"]?.loading} generate={refresh=>void generateScoreNotes("Overall Satisfaction",refresh)}/></div>
+                    <div className="hierarchy-notes-grid">
+                      {["Basic Needs","Individual Contribution","Teamwork","Growth"].map(group=><ScoreNotesCard key={`${team}:${year}:${group}`} group={group} note={scoreNotes[group]} status={scoreNoteStatus[group]} busy={busy || !!scoreNoteStatus[group]?.loading} generate={refresh=>void generateScoreNotes(group,refresh)}/>) }
                     </div>
                   </section>
                   <section className="panel team-performance">
@@ -1485,9 +1589,9 @@ function App() {
                         YOUR TEAM’S NEXT CHAPTER
                       </div>
                       <h2>
-                        Good conversations
+                        Uncover the Relationships.
                         <br />
-                        start with understanding.
+                        Find a Solution
                       </h2>
                       <p>
                         Explore the results. Follow the connections.
@@ -1502,7 +1606,7 @@ function App() {
                           )
                         }
                       >
-                        Explore engagement progress <ArrowRight size={16} />
+                        Go to Engagement Progress <ArrowRight size={16} />
                       </button>
                     </div>
                     <div className="home-relationships" aria-label="Displayed relationship detection counts">
@@ -1522,7 +1626,7 @@ function App() {
                         <span className="muted">{year} survey</span>
                       </div>
                       <div className="team-progress-list">
-                        {overview.map(({ team: t, analysis: a }) => (
+                        {currentOverview.map(({ team: t, analysis: a }) => (
                           <button
                             key={t.team_id}
                             onClick={() => goProgress(t.team_id)}
@@ -1576,47 +1680,28 @@ function App() {
                           ))}
                         </div>
                       )}
-                      {activity.length ? (
-                        activity.map((a, i) => (
+                      {lastDetections.length > 0 && (
+                        <div className="up-next last-detections">
+                          <div className="section-overline">YOUR LAST DETECTIONS</div>
+                        {lastDetections.map((entry) => (
                           <button
                             className="activity-row"
-                            key={i}
+                            key={entry.findingId}
                             onClick={() => {
-                              resumeFinding(a.team_id, a.year, a.issue_id,
-                                a.issue_id.split(":").at(-1)?.split("-")[0] ?? "Q00");
+                              resumeFinding(entry.teamId, entry.year, entry.findingId,entry.question);
                             }}
                           >
-                            <span className="activity-dot" />
+                            <span className="small-question">{entry.question}</span>
                             <div>
-                              <strong>
-                                {
-                                  boot.teams.find(
-                                    (t) => t.team_id === a.team_id,
-                                  )?.team_name
-                                }{" "}
-                                · {a.year}
-                              </strong>
-                              <small>
-                                {a.legacy
-                                  ? "Legacy history"
-                                  : a.kind === "chat"
-                                    ? "Chat with IQ12"
-                                  : a.kind === "refresh"
-                                    ? "AI suggestions refreshed"
-                                  : a.kind === "generation"
-                                    ? "Detection details generated"
-                                  : a.kind === "feedback" || a.kind === "note"
-                                    ? "Notes saved"
-                                    : a.addressed
-                                      ? "Addressed"
-                                      : "Reopened"}{" "}
-                                · {a.issue_id.split(":")[2]}
-                              </small>
+                              <strong>{boot.teams.find(item=>item.team_id===entry.teamId)?.team_name} · {entry.year}</strong>
+                              <small>{entry.type} · {entry.questions.join(" / ")}</small>
                             </div>
                             <ArrowUpRight size={16} />
                           </button>
-                        ))
-                      ) : (
+                        ))}
+                        </div>
+                      )}
+                      {!upNext.length && !lastDetections.length && (
                         <div className="empty-activity">
                           <BookOpen size={30} />
                           <h3>A fresh place to begin</h3>
@@ -1650,10 +1735,14 @@ function App() {
                     </section>
                   </div>
                   <section className="panel">
-                    <div className="section-header">
+                    <div className="section-header results-header">
                       <div><h2>Your results</h2><p className="section-description">Results compare all authorized teams in this survey year. Progress, recent activity and next conversations follow the team filter.</p></div>
+                      <div className="result-tabs" role="tablist" aria-label="Your results view">
+                        <button role="tab" aria-selected={homeResultView==="scores"} onClick={()=>setHomeResultView("scores")}>Score Heatmap</button>
+                        <button role="tab" aria-selected={homeResultView==="detections"} onClick={()=>setHomeResultView("detections")}>Detection Heatmap</button>
+                      </div>
                     </div>
-                    <TeamScoreHeatmap data={scores} />
+                    {homeResultView==="detections" ? (overview.length ? <DetectionHeatmap data={scores} analyses={overview.map(item=>item.analysis)}/> : <p role="status">Loading detection involvement…</p>) : <TeamScoreHeatmap data={scores} />}
                   </section>
                 </>
               )}
@@ -1941,6 +2030,9 @@ function DotPlot({ data }: { data: ScoreSummary }) {
         )}
         <button type="button" className="text-button dotplot-show-all" onClick={() => setHiddenTeams(new Set())}>
           Show All
+        </button>
+        <button type="button" className="text-button dotplot-clear-all" onClick={() => setHiddenTeams(new Set(teams.map(team=>team.team_id)))}>
+          Clear All
         </button>
       </div>
       <svg

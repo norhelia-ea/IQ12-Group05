@@ -86,6 +86,8 @@ temp/
 *~
 *.bak
 *.orig
+/backend.zip
+/data_generation.zip
 
 # Local databases, conversation history, and their journals
 *.db

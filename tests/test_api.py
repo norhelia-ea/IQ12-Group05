@@ -104,9 +104,9 @@ def test_chat_validates_selected_question_and_passes_team_context(client,monkeyp
         return {'answer':'Offline route fixture','citations':[]}
     monkeypatch.setattr(main.ai(),'chat',reply)
     assert client.post('/api/ai/chat',params=query,json={'message':'hi','question':'Q99'}).status_code==422
-    assert client.post('/api/ai/chat',params=query,json={'message':'hi','question':'Q01'}).status_code==400
+    assert client.post('/api/ai/chat',params=query,json={'message':'hi','question':'Q01'}).status_code==200
     assert client.post('/api/ai/chat',params=query,json={'message':'  ','question':'Q00'}).status_code==422
-    assert captured==[]
-    assert client.post('/api/ai/chat',params=query,json={'message':'hi','question':'Q00'}).status_code==200
-    assert captured[0][0]['team_name']=='Nursing'
     assert captured[0][0]['selected_question']=='Q00'
+    assert client.post('/api/ai/chat',params=query,json={'message':'hi','question':'Q00'}).status_code==200
+    assert captured[1][0]['team_name']=='Nursing'
+    assert captured[1][0]['selected_question']=='Q00'
