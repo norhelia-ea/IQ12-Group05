@@ -26,6 +26,16 @@ def test_render_https_sessions_and_origin_boundary(monkeypatch, tmp_path):
         for origin in ("https://attacker.example", "https://iq12-example.onrender.com.attacker.example"):
             assert client.post("/api/session", json={"profile": "coordinator"}, headers={"origin": origin}).status_code == 403
 
+def test_alternate_local_port_permits_only_its_loopback_origins(monkeypatch, tmp_path):
+    import iq12.main as main
+    monkeypatch.setattr(main, "store", lambda: Store(tmp_path / "local-port.sqlite3"))
+    monkeypatch.setenv("IQ12_PORT", "8001")
+    assert "http://127.0.0.1:8001" in allowed_origins()
+    assert "http://localhost:8001" in allowed_origins()
+    with TestClient(app, base_url="http://127.0.0.1:8001") as client:
+        assert client.post("/api/session", json={"profile": "coordinator"}, headers={"origin": "http://127.0.0.1:8001"}).status_code == 200
+        assert client.post("/api/session", json={"profile": "coordinator"}, headers={"origin": "http://attacker.example:8001"}).status_code == 403
+
 def test_invalid_custom_origin_rejected_without_echoing_value(monkeypatch):
     monkeypatch.setenv("APP_ORIGIN", "https://user:private@example.org/path")
     with pytest.raises(ValueError, match="APP_ORIGIN must be") as error:

@@ -17,4 +17,12 @@ if [ ! -f frontend/dist/index.html ]; then
   echo "Build the frontend first: npm --prefix frontend run build"
   exit 1
 fi
-exec .venv/bin/python -m uvicorn iq12.main:app --app-dir backend --host 127.0.0.1 --port 8000 --no-access-log
+local_port=${IQ12_PORT:-8000}
+case "$local_port" in
+  ''|*[!0-9]*) echo "IQ12_PORT must be a port number from 1 to 65535."; exit 2 ;;
+esac
+if [ "$local_port" -lt 1 ] || [ "$local_port" -gt 65535 ]; then
+  echo "IQ12_PORT must be a port number from 1 to 65535."
+  exit 2
+fi
+exec .venv/bin/python -m uvicorn iq12.main:app --app-dir backend --host 127.0.0.1 --port "$local_port" --no-access-log

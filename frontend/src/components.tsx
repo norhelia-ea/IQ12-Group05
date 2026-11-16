@@ -14,74 +14,7 @@ export const percentage = (done: number, total: number) =>
 export function Logo() {
   return (
     <div className="logo">
-      <svg
-        viewBox="0 0 64 64"
-        role="img"
-        aria-label="IQ12 globe with twelve connected hierarchy nodes"
-      >
-        {Array.from({ length: 12 }, (_, i) => {
-          const angle = (i * Math.PI) / 6 - Math.PI / 2;
-          const x = 32 + 26 * Math.cos(angle),
-            y = 32 + 26 * Math.sin(angle);
-          const category =
-            i < 2
-              ? "Basic Needs"
-              : i < 6
-                ? "Individual Contribution"
-                : i < 10
-                  ? "Teamwork"
-                  : "Growth";
-          return (
-            <g key={i}>
-              <line
-                x1="32"
-                y1="32"
-                x2={x}
-                y2={y}
-                stroke="#20251f"
-                strokeWidth="1.8"
-              />
-              <circle
-                className="logo-node"
-                cx={x}
-                cy={y}
-                r="3.5"
-                fill={hierarchyPalette(category).stroke}
-                stroke="#20251f"
-                strokeWidth="1.2"
-              />
-            </g>
-          );
-        })}
-        <circle
-          className="logo-globe"
-          cx="32"
-          cy="32"
-          r="15"
-          fill="#b5dce8"
-          stroke="#20251f"
-          strokeWidth="2"
-        />
-        <ellipse
-          cx="32"
-          cy="32"
-          rx="7"
-          ry="15"
-          fill="none"
-          stroke="#20251f"
-          strokeWidth=".8"
-        />
-        <ellipse
-          cx="32"
-          cy="32"
-          rx="15"
-          ry="6"
-          fill="none"
-          stroke="#20251f"
-          strokeWidth=".8"
-        />
-        <path d="M17 32H47M32 17V47" stroke="#20251f" strokeWidth=".8" />
-      </svg>
+      <img src="/iq12-logo.svg" alt="IQ12 relationship magnifying glass" />
       <span>
         IQ<sup>12</sup>
         <small>WORKPLACE INTELLIGENCE</small>

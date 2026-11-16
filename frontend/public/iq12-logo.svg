@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <title>IQ12 relationship magnifying glass</title>
+  <path d="M34.5 33.5 58 57" stroke="#4D6145" stroke-width="5.5" stroke-linecap="round"/>
+  <circle cx="23.5" cy="21.5" r="17" stroke="#4D6145" stroke-width="3.8"/>
+  <path d="M23.5 5.5 8 28.5 35 33.5 23.5 5.5Z" stroke="#C8AB60" stroke-width="1.8" stroke-linejoin="round"/>
+  <circle cx="23.5" cy="5.5" r="3.8" fill="#FAF9F4" stroke="#91A187" stroke-width="2.8"/>
+  <circle cx="8" cy="28.5" r="3.8" fill="#FAF9F4" stroke="#C8AB60" stroke-width="2.8"/>
+  <circle cx="35" cy="33.5" r="3.8" fill="#FAF9F4" stroke="#C8AB60" stroke-width="2.8"/>
+</svg>

@@ -97,18 +97,17 @@ test("Home heatmap shows actual 11 by 13 means and updates for the selected year
   ).toBe(true);
 });
 
-test("v2 logo, rings, hierarchy nodes and high precision inference remain readable", async ({
+test("IQ12 logo, rings, hierarchy nodes and high precision inference remain readable", async ({
   page,
 }) => {
   await page.goto("/");
   await expect(
     page.getByRole("heading", { name: "Exploring Q00" }),
   ).toBeVisible();
-  await expect(page.locator(".logo .logo-node")).toHaveCount(12);
-  await expect(page.locator(".logo .logo-globe")).toHaveAttribute(
-    "fill",
-    "#b5dce8",
-  );
+  const logo = page.getByRole("img", { name: "IQ12 relationship magnifying glass" });
+  await expect(logo).toBeVisible();
+  await expect(logo).toHaveAttribute("src", "/iq12-logo.svg");
+  expect(await logo.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
   const analysis = await (
     await page.request.get("/api/analysis?team_id=WH-O01-T01&year=2026")
   ).json();

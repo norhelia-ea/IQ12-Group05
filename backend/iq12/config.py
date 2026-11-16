@@ -18,6 +18,11 @@ RAG_DIR = Path(os.environ.get("IQ12_RAG_DIR", str(ORIGINAL_RUNTIME)))
 
 def allowed_origins():
     origins = {"http://127.0.0.1:8000", "http://localhost:8000", "http://127.0.0.1:5173", "http://localhost:5173"}
+    local_port = os.environ.get("IQ12_PORT")
+    if local_port:
+        if not local_port.isdecimal() or not 1 <= int(local_port) <= 65535:
+            raise ValueError("IQ12_PORT must be a port number from 1 to 65535")
+        origins.update({f"http://127.0.0.1:{local_port}", f"http://localhost:{local_port}"})
     for name in ("RENDER_EXTERNAL_URL", "APP_ORIGIN"):
         value = os.environ.get(name, "").rstrip("/")
         if value:
