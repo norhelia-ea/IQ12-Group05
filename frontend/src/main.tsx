@@ -445,9 +445,9 @@ function App() {
         </div>
         <div className="nav-label">YOUR WORKSPACE</div>
         <nav>
-          {(["Home", "Score Analysis", "Engagement Progress"] as Page[]).map(
+          {(["Home", "Engagement Progress", "Score Analysis"] as Page[]).map(
             (p, i) => {
-              const Icon = [Home, ChartNoAxesCombined, Activity][i];
+              const Icon = [Home, Activity, ChartNoAxesCombined][i];
               return (
                 <button
                   key={p}
