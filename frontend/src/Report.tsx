@@ -1,11 +1,12 @@
 import {useEffect,useId,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {FileText,LoaderCircle,Printer,X} from 'lucide-react';
+import {Download,FileText,LoaderCircle,Printer,X} from 'lucide-react';
 import {api,params} from './api';
 import {Sources} from './components';
 import {ReportPages,type ReportLayout} from './ReportPages';
 import {format,technicalFormat} from './presentation';
 import type {Citation} from './types';
+import type {TeamDocument} from './TeamReportPages';
 
 const categories=[
  ['descriptive','Descriptive Survey Results'],
@@ -26,6 +27,7 @@ type Relationship={label:string;type:string;questions:Record<string,string>;edge
 type OrganizationRelationships={detection_counts:Record<string,number>;question_coverage:{question:string;teams:{team_name:string;displayed_relationships:number;by_type:Record<string,number>}[]}[]};
 type Action={team_name:string;questions:string[];kind:string;addressed:boolean|null;text:string;date:string;current_displayed_relationship:boolean};
 export type EngagementReport={title:string;scope:{team_id:string;team_name:string;year:number;organization_wide:boolean};audience_label:string;audience:Audience;target_pages:number;generated_at:string;cached:boolean;
+ report_id?:string;document?:TeamDocument;
  sections:Section[];selected_content:Category[];limitations:string[];availability:Record<string,{available:boolean}>;
  figures:{descriptive?:Descriptive;relationships?:Relationship[]|OrganizationRelationships;details?:Relationship[]|OrganizationRelationships;
  questions?:{evidence_id:string;label:string;suggested_questions:string[];saved_at:string}[];
@@ -85,27 +87,40 @@ const ignoreReportLayout=(_state:ReportLayout)=>{};
 export function ReportDocument({report,pageLimit=report.target_pages,onLayout=ignoreReportLayout}:{report:EngagementReport;pageLimit?:number;onLayout?:(state:ReportLayout)=>void}){
  return <article className="engagement-report" aria-label="Generated engagement report">
   <ReportPages report={report} limit={pageLimit} onLayout={onLayout}/>
-  <details className="report-full-details report-controls"><summary>Complete AI draft and evidence · not included in the page-limited PDF</summary><p>The printed report selects complete passages and key evidence to fit your page limit. All original text, tables, findings and notes below remain unchanged.</p><FullReportDocument report={report}/></details>
+  {!report.document&&<details className="report-full-details report-controls"><summary>Full report evidence</summary><FullReportDocument report={report}/></details>}
  </article>;
 }
 
 export function ReportLauncher({team,teamName,year}:{team:string;teamName:string;year:number}){
  const [open,setOpen]=useState(false),[pages,setPages]=useState(2),[audience,setAudience]=useState<Audience>('myself');
- const [content,setContent]=useState<Category[]>(categories.map(([key])=>key));
- const [busy,setBusy]=useState(false),[error,setError]=useState(''),[report,setReport]=useState<EngagementReport|null>(null);
+ const [busy,setBusy]=useState(false),[wordBusy,setWordBusy]=useState(false),[error,setError]=useState(''),[report,setReport]=useState<EngagementReport|null>(null);
  const [layout,setLayout]=useState<ReportLayout>({ready:false,fits:false,pages:0,limit:2,omitted:0});
  const dialog=useRef<HTMLDialogElement>(null),trigger=useRef<HTMLButtonElement>(null),request=useRef(0);
  const heading=useId();
  useEffect(()=>()=>{request.current++;},[]);
+ useEffect(()=>{request.current++;setReport(null);setError('');},[team,year]);
  useEffect(()=>{if(open){dialog.current?.showModal();return()=>{dialog.current?.close();trigger.current?.focus();};}},[open]);
  function close(){request.current++;setOpen(false);setBusy(false);}
  async function generate(){
-  if(!Number.isInteger(pages)||pages<1||pages>10||!content.length){setError('Choose 1–10 pages and at least one content category.');return;}
+  if(!Number.isInteger(pages)||pages<1||pages>10){setError('Choose 1–10 pages.');return;}
   const id=++request.current;setBusy(true);setError('');
-  try{const result=await api<EngagementReport>('/ai/report?'+params(team,year),{pages,audience,content});
+  try{const result=await api<EngagementReport>('/ai/report?'+params(team,year),{pages,audience,content:categories.map(([key])=>key),layout:'analyst'});
    if(request.current===id){if(result.scope.team_id!==team||result.scope.year!==year)throw new Error('The report scope did not match the selected filters.');setReport(result);}
   }catch(e){if(request.current===id)setError((e as Error).message);}
   finally{if(request.current===id)setBusy(false);}
+ }
+ async function downloadWord(){
+  if(!report?.report_id)return;
+  setWordBusy(true);setError('');
+  try{
+   const response=await fetch('/api/ai/report/docx?'+params(team,year),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({report_id:report.report_id})});
+   if(!response.ok){const data=await response.json();throw new Error(data.detail??'The Word file could not be created.');}
+   const blob=await response.blob();const url=URL.createObjectURL(blob);const anchor=document.createElement('a');
+   anchor.href=url;anchor.download=team==='all'
+    ?`Willowmere_Health_Organization_Engagement_Report_${year}.docx`
+    :`${teamName.replace(/[^a-z0-9]+/gi,'_')}_Team_Engagement_Report_${year}.docx`;
+   document.body.append(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }catch(e){setError((e as Error).message);}finally{setWordBusy(false);}
  }
  function print(){
   if(!layout.ready||!layout.fits)return;
@@ -118,11 +133,9 @@ export function ReportLauncher({team,teamName,year}:{team:string;teamName:string
   <section className="modal report-modal"><div className="modal-heading report-controls"><h2 id={heading}>AI-Generated Report</h2><button className="icon-button" aria-label="Close report" onClick={close}><X size={20}/></button></div>
    <div className="report-controls"><p className="report-scope"><strong>{teamName} · {year}</strong>{team==='all'?' · Organization-wide report':''}</p>
    <form className="report-options" onSubmit={e=>{e.preventDefault();generate();}}>
-    <div className="report-option-row"><label>Number of Pages<input type="number" min={1} max={10} step={1} required value={Number.isNaN(pages)?'':pages} onChange={e=>setPages(e.target.value===''?NaN:Number(e.target.value))}/></label><label>Intended Audience<select value={audience} onChange={e=>setAudience(e.target.value as Audience)}><option value="myself">Myself</option><option value="senior_leadership">Senior Leadership</option><option value="employees">Employees I Manage</option></select></label></div>
-    <p className="report-caption">Maximum pages for the printed summary. Key findings are selected to fit; the complete draft and evidence stay available separately. Changing this number repaginates the current report without another AI request.</p>
-    <fieldset><legend>Report Content</legend>{categories.map(([key,label])=><label key={key}><input type="checkbox" checked={content.includes(key)} onChange={e=>setContent(previous=>e.target.checked?[...previous,key]:previous.filter(k=>k!==key))}/>{label}</label>)}</fieldset>
-    <p className="report-caption">Reports use existing analytics and saved information. Missing suggestions or notes are reported as unavailable. Review qualitative summaries before sharing.</p>
-    <div className="report-actions"><button type="submit" className="primary-button" disabled={busy||!content.length}>{busy?<><LoaderCircle size={16} className="spin"/>Generating report…</>:'Generate report'}</button>{report&&<button type="button" className="secondary-button" onClick={print} disabled={busy||!layout.ready||!layout.fits}><Printer size={16}/>Print / Save PDF</button>}</div>
+    <div className="report-option-row"><label>Number of Pages<input type="number" min={1} max={10} step={1} required value={Number.isNaN(pages)?'':pages} onChange={e=>{setPages(e.target.value===''?NaN:Number(e.target.value));setReport(null);}}/></label><label>Intended Audience<select value={audience} onChange={e=>{setAudience(e.target.value as Audience);setReport(null);}}><option value="myself">Myself</option><option value="senior_leadership">Senior Leadership</option><option value="employees">Employees I Manage</option></select></label></div>
+    <p className="report-caption">The report follows a fixed professional structure and prioritizes supported findings for the requested length.</p>
+    <div className="report-actions"><button type="submit" className="primary-button" disabled={busy}>{busy?<><LoaderCircle size={16} className="spin"/>Generating report…</>:'Generate report'}</button>{report&&<button type="button" className="secondary-button" onClick={print} disabled={busy||!layout.ready||!layout.fits}><Printer size={16}/>Print / Save PDF</button>}{report?.report_id&&<button type="button" className="secondary-button" onClick={downloadWord} disabled={busy||wordBusy}><Download size={16}/>{wordBusy?'Preparing Word…':'Download Word (.docx)'}</button>}</div>
    </form>{busy&&<p role="status">Generating a report for {teamName}, {year}. This may take a moment.</p>}{error&&<div className="ai-error" role="alert">{error}{report&&' Your previous report is still shown below.'}</div>}</div>
    {report&&<ReportDocument report={report} pageLimit={Number.isInteger(pages)&&pages>=1&&pages<=10?pages:report.target_pages} onLayout={setLayout}/>}
   </section>

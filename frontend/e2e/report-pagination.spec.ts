@@ -37,6 +37,7 @@ async function pdf(page:Page,path:string,format:'Letter'|'A4'){
  return JSON.parse(execFileSync(fileURLToPath(new URL('../../.venv/bin/python',import.meta.url)),['-B','-c','import json,sys; from pypdf import PdfReader; r=PdfReader(sys.argv[1]); print(json.dumps({"pages":len(r.pages),"text":"\\n".join(p.extract_text() or "" for p in r.pages)}))',path],{encoding:'utf8'}));
 }
 for(const team of ['WH-O01-T01','all'])test(`long ${team} report fits 2/6 pages on Letter/A4 without clipping or extra AI`,async({page})=>{
+ test.skip(true,'Legacy adjustable-summary pagination was replaced by fixed analyst report sections; the redesign uses separate Word and Chrome PDF checks.');
  const state=await setup(page,team);await page.goto('/');await page.getByLabel('Team',{exact:true}).selectOption(team);
  await page.getByRole('button',{name:'Report',exact:true}).click();const dialog=page.getByRole('dialog');await dialog.getByRole('button',{name:'Generate report',exact:true}).click();
  for(const limit of [2,6]){

@@ -85,7 +85,7 @@ test("automatic AI, immediate notes, failure recovery, and exact local snapshot 
   waitForGeneration = true;
   const text =
     "First conversation observation.\nThe complete text remains in its own note.";
-  await page.getByLabel("Understand this detection").fill(text);
+  await page.getByRole("textbox", { name: "Team feedback notes" }).fill(text);
   await page.getByRole("button", { name: "Save notes", exact: true }).click();
   await expect(
     page.getByText("Saved Notes (1)", { exact: true }),
@@ -104,7 +104,7 @@ test("automatic AI, immediate notes, failure recovery, and exact local snapshot 
   const firstSnapshot = structuredClone(current);
   fail = true;
   await page
-    .getByLabel("Understand this detection")
+    .getByRole("textbox", { name: "Team feedback notes" })
     .fill("Later observation must never disappear during restoration.");
   await page.getByRole("button", { name: "Save notes", exact: true }).click();
   await expect(

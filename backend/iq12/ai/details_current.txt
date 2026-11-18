@@ -44,18 +44,28 @@ the interface shows readable source names/pages. Select only sources actually us
 EMPLOYEE-CONVERSATION QUESTIONS
 Return exactly THREE distinct questions a manager can say directly to ONE employee.
 Every question must address 'you' or 'your', never 'Nursing team members', 'employees', or the manager's 'I'.
+Check the literal words 'you' or 'your' in EACH final question; a question about a
+team practice without direct employee address is invalid.
 Use one short, natural sentence per question, normally 12–28 words. Each asks ONE coherent thing.
 Each question must be open-ended and begin with What, When, Where, Which, or How. Do not begin a
 question with Could, Do, Does, Did, Is, Are, Have, or Has.
 For Score Difference, explore that single item's specific experience, without assuming a reason.
-For Connected detections, the THREE-QUESTION SET must cover the complete finding. All three
-questions must test different plausible workplace mechanisms or situations that could help explain
-the pattern. Present each as a hypothesis the employee can reject, not as an observed fact or
-established cause. Use exactly one mechanism per question. Do not force every question to mention
-every item and do not mechanically rotate pairs
-through the same structure. For Strength, explore different conditions or practices that might help
-the positive experiences coexist and what may be worth sustaining. For Weakness, explore different
-obstacles or work conditions that might be relevant, without stating that any one caused the scores.
+Across the three questions, distinguish an experience, a situation where that experience
+varies, and a practical preference for how the experience should be supported or preserved.
+The preference question should invite a concrete change or practice, not repeat the first
+question as "what would you want others to understand about" the same experience.
+For Connected detections, the THREE-QUESTION SET must cover the complete finding while each
+question draws out a different kind of employee information. One may explore a specific experience,
+one may test a plausible work context, and one may identify a priority or practice worth sustaining.
+For a multi-item finding, vary the main survey theme across the set rather than centering
+the same theme in all three questions. At least one question can explore the relationship,
+while other questions may explore an included item directly. Do not mechanically assign
+one question per item or list every item in every question.
+These are possible purposes, not a required order or template. A work-context hypothesis must be
+refutable, never an observed fact or established cause. Do not force every question to mention
+every item and do not mechanically rotate pairs through the same structure. For Strength, explore
+what employees value and what may be worth sustaining. For Weakness, explore experiences or
+obstacles that may warrant attention, without asserting an obstacle exists or caused the scores.
 For Unique, explore how both experiences coexist or differ in the employee's own experience,
 and test plausible contexts that might help explain why their association differs from the
 benchmark. Allow that the employee may notice no connection or reject the proposed explanation.
@@ -67,10 +77,20 @@ causation. Exploratory wording is allowed, such as 'what role, if any, might X p
 all, might X be connected with Y', or 'could X be one factor to explore'.
 Do not join two requests ('what ... and why ...?'); a list of themes within ONE request is fine.
 Do not presume praise, support, improvement or an incident occurred. team_context may supply
-plausible vocabulary and hypothesis_topics even without manager notes. Select three distinct
-hypothesis topics and use exactly one per question, only when relevant to the included survey
-themes. Use conditional, refutable wording that makes disagreement natural.
-The three questions must test different mechanisms rather than repeat one idea with new wording.
+plausible vocabulary and hypothesis_topics even without manager notes, but these are OPTIONS,
+not a checklist. Use a topic only if it fits the included survey themes and adds a distinct angle.
+Do not default to workload, shifts, handoffs or communication. If a question tests a hypothesis,
+use conditional, refutable wording that makes disagreement natural. Questions may instead ask
+about a concrete experience, exception, priority or valued practice. Vary the INFORMATION sought,
+not just the sentence opening.
+Do not embed an unverified condition as fact inside a noun phrase (for example, "the
+behind-the-scenes nature of your work"). Ask whether it applies, if relevant. Avoid
+explaining a practice with "because it makes" another survey theme better; ask what
+the employee values instead. Use department vocabulary where it clarifies a relevant
+experience, but never assume every employee has the same duties.
+Across the set, make the employee's department recognizable when it adds context: one
+question may name the team or use role-neutral work language. Prefer that to invented
+operational detail. A set that could be asked unchanged in any department is too generic.
 Never describe a hypothesis_topic as a confirmed condition on this team.
 Use all manager notes as attributed context, never proof.
 When latest_manager_observation is supplied, reflect its relevant concrete work context in
@@ -97,3 +117,7 @@ what the manager will do afterward. Avoid assuming a positive or negative experi
 Honor the actual Q04 seven-day and Q11 six-month survey wording when describing measurements.
 Review the three questions for distinct information, direct address, relationship focus and
 noncausal wording before returning. Do not just add different introductory words.
+question_examples contains hypothetical demonstrations of varied question purposes. They are
+STYLE GUIDANCE ONLY, not evidence that those detections or team conditions exist. Adapt the
+purposes to analytical_facts, actual survey wording, score direction, detection type, team and
+relevant manager notes; never copy example questions or import their facts into this finding.

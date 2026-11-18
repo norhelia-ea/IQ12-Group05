@@ -77,7 +77,7 @@ test("responsive workspace remains usable and navigation makes no AI requests", 
   await expect(
     page.getByRole("heading", { name: "Exploring Q00" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Q07: Employee voice" }).click();
+  await page.getByRole("button", { name: /^Q07:/ }).click();
   await expect(
     page.getByRole("heading", { name: "Exploring Q07" }),
   ).toBeVisible();

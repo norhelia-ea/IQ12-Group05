@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from .config import ROOT, RAG_DIR, allowed_origins, secure_cookies, SESSION_COOKIE, LOCAL_PROFILE, WILLOWMERE_DIR
 from .data import DataRepository
 from .storage import Store
-from .schemas import SessionInput, StatusInput, FeedbackInput, NoteInput, GrantInput, AIInput, ChatInput, ReportInput
+from .schemas import SessionInput, StatusInput, FeedbackInput, NoteInput, GrantInput, AIInput, ChatInput, ReportInput, ReportDownloadInput
 from .ai.client import AIUnavailable, AIBusy, protect_text
 from .ai.rag import source_records
 from .ai.service import AIService, facts_for
@@ -422,6 +422,21 @@ def engagement_report(body:ReportInput,team_id:str,year:int=Query(ge=2022,le=202
         technical=person=='coordinator' and body.audience.value=='myself')
     # Report generation is read-only: no activity, notes, snapshots or status writes.
     return reports().generate(context,figures)
+
+@app.post('/api/ai/report/docx')
+def engagement_report_docx(body:ReportDownloadInput,team_id:str,year:int=Query(ge=2022,le=2026),person=Depends(profile)):
+    ensure_team(team_id,person)
+    from .report_docx import make_docx, make_organization_docx
+    document=reports().cached_document(body.report_id,team_id,year)
+    if document['scope']['organization_wide']:
+        filename=f'Willowmere_Health_Organization_Engagement_Report_{year}.docx'
+        content=make_organization_docx(document)
+    else:
+        team=document['scope']['team_name'].replace(' ','_').replace('&','and')
+        filename=f'{team}_Team_Engagement_Report_{year}.docx'
+        content=make_docx(document)
+    return Response(content=content,media_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                    headers={'Content-Disposition':f'attachment; filename="{filename}"','Cache-Control':'no-store'})
 
 @app.get("/api/sources/{source_id}")
 def source(source_id:str,person=Depends(profile)):

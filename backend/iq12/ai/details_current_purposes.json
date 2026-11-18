@@ -1,70 +1,22 @@
 {
   "Score Difference": [
-    {
-      "number": 1,
-      "purpose": "work_context_hypothesis",
-      "conversation_angle": "Test one plausible work context that might help explain the single-item score difference; make it conditional and allow no connection."
-    },
-    {
-      "number": 2,
-      "purpose": "practice_or_resource_hypothesis",
-      "conversation_angle": "Test a different plausible practice or resource factor that might relate to the single-item experience; do not assert that it occurred or caused the gap."
-    },
-    {
-      "number": 3,
-      "purpose": "communication_or_visibility_hypothesis",
-      "conversation_angle": "Test a third plausible communication, support or visibility mechanism; the employee must be able to reject it."
-    }
+    {"number": 1, "purpose": "item_experience", "conversation_angle": "Explore one concrete experience of the selected survey theme without assuming the employee shares the team average."},
+    {"number": 2, "purpose": "variation", "conversation_angle": "Explore a different situation or exception for the same theme; a contextual hypothesis is optional and must be refutable."},
+    {"number": 3, "purpose": "practice_preference", "conversation_angle": "Ask which concrete change or existing practice the employee would prefer for this theme; do not repeat the first question about past experience."}
   ],
   "Connected Strength": [
-    {
-      "number": 1,
-      "purpose": "work_context_hypothesis",
-      "conversation_angle": "Test one plausible work condition that might help the positive experiences coexist; do not present it as a verified practice."
-    },
-    {
-      "number": 2,
-      "purpose": "practice_hypothesis",
-      "conversation_angle": "Test a different plausible practice that might help explain the strength and may be worth sustaining; allow the employee to disagree."
-    },
-    {
-      "number": 3,
-      "purpose": "support_or_visibility_hypothesis",
-      "conversation_angle": "Test a third plausible support, communication or visibility mechanism; never claim it produced the ratings."
-    }
+    {"number": 1, "purpose": "valued_experience", "conversation_angle": "Explore a concrete experience involving one or more included themes without assuming every employee shares it."},
+    {"number": 2, "purpose": "work_context", "conversation_angle": "Explore a distinct condition or exception relevant to the relationship; any proposed explanation is refutable."},
+    {"number": 3, "purpose": "sustain_practice", "conversation_angle": "Learn which relevant practice the employee values and might want sustained, without claiming it caused the ratings."}
   ],
   "Unique Relationship": [
-    {
-      "number": 1,
-      "purpose": "work_context_hypothesis",
-      "conversation_angle": "Test one plausible work context that might help explain why the association differs from the benchmark; no connection is a valid answer."
-    },
-    {
-      "number": 2,
-      "purpose": "practice_or_process_hypothesis",
-      "conversation_angle": "Test a different plausible practice or process that might relate to the distinct association; do not assume it is good, bad or causal."
-    },
-    {
-      "number": 3,
-      "purpose": "communication_or_resource_hypothesis",
-      "conversation_angle": "Test a third plausible communication, support or resource mechanism; the employee may reject the proposed explanation."
-    }
+    {"number": 1, "purpose": "experience_comparison", "conversation_angle": "Explore whether the included experiences feel connected or separate for this employee; no connection is a valid answer."},
+    {"number": 2, "purpose": "context_or_exception", "conversation_angle": "Explore a distinct work situation or exception that may help interpret the association without asserting a cause."},
+    {"number": 3, "purpose": "employee_priority", "conversation_angle": "Learn what the employee wants understood about the included experiences, without asking them to explain benchmark statistics."}
   ],
   "Connected Weakness": [
-    {
-      "number": 1,
-      "purpose": "work_context_hypothesis",
-      "conversation_angle": "Test one plausible work condition that might help explain the shared lower-rating pattern; do not assume the condition exists."
-    },
-    {
-      "number": 2,
-      "purpose": "resource_or_process_hypothesis",
-      "conversation_angle": "Test a different plausible resource or process mechanism that might relate to the pattern; allow no connection or a different experience."
-    },
-    {
-      "number": 3,
-      "purpose": "communication_or_visibility_hypothesis",
-      "conversation_angle": "Test a third plausible communication, support or visibility mechanism; never state that it caused the ratings."
-    }
+    {"number": 1, "purpose": "concrete_experience", "conversation_angle": "Explore a concrete experience relevant to the included lower-rated themes without assuming a problem occurred."},
+    {"number": 2, "purpose": "possible_obstacle", "conversation_angle": "Test one relevant, refutable condition or obstacle if it adds insight; never present it as a team fact or cause."},
+    {"number": 3, "purpose": "employee_priority", "conversation_angle": "Learn what the employee most wants understood or considered about these experiences."}
   ]
 }

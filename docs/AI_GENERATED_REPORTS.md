@@ -1,15 +1,16 @@
 # AI-generated Engagement Progress reports
 
+> **Report redesign (November 18, 2026):** Individual-team reports now use a fixed analyst structure, Word download, and revised print layout. The content-category checkboxes and expandable full draft described in older sections below are historical behavior. See [the redesign validation record](report-redesign/IMPLEMENTATION_VALIDATION.md) for implementation evidence and outstanding live/page-count acceptance checks. Confirm the currently deployed version separately.
+
 The feature is implemented locally. It reuses IQ12 analytics, the active profile, existing GWU Azure OpenAI authentication, and indexed RAG documents. No dataset, statistical formula, threshold, detection identity, deduplication rule, progress rule, existing note/history record, Git repository or deployment was changed.
 
 ## Using it
 
 1. Restart the local backend with the existing `./start.sh` workflow, then open `http://127.0.0.1:8000`.
 2. In **Engagement Progress**, choose the team and survey year. The **Report** button is immediately left of those filters.
-3. Choose **1–10 maximum printed-summary pages**, an audience (**Myself**, **Senior Leadership**, **Employees I Manage**) and at least one of the five content categories.
+3. Choose **1–10 requested pages** and an audience (**Myself**, **Senior Leadership**, **Employees I Manage**). The report now uses a fixed content structure; there are no content-category checkboxes.
 4. Generate the report. The selected team/year is inherited; no second selector is needed. Opening the dialog does not call GWU.
-5. Review the measured page preview, then choose **Print / Save PDF**. The print layout excludes the dashboard, configuration controls, and the expandable complete draft. Changing Number of Pages repaginates the existing result without a new GWU request.
-6. Expand **Complete AI draft and evidence** to read the original narrative and existing detailed exhibits. Those are kept separate from the page-limited PDF.
+5. Review the report, then choose **Print / Save PDF** or **Download Word (.docx)**. A Word download reads the already-generated report and does not make a new AI request. Changing the page target for the next generated report requires generation again.
 
 All Teams is now available in Engagement Progress for the existing cross-team manager profile. It activates organization-wide reporting; individual-team detection exploration remains available after selecting a team. Team managers retain their existing team-only access.
 

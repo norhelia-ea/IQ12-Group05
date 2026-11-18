@@ -1,0 +1,74 @@
+{
+  "Score Difference": [
+    {
+      "scenario": "Illustrative: Pharmacy, Q04 recognition rating below its benchmark; no relationship detection is supplied.",
+      "questions": [
+        "What kinds of recognition, if any, have felt meaningful to you in the past seven days?",
+        "When has your work in Pharmacy felt more visible or less visible to others?",
+        "How would you prefer good work in Pharmacy to be acknowledged?"
+      ]
+    },
+    {
+      "scenario": "Illustrative: Laboratory, Q02 materials and equipment rating above its benchmark; no relationship detection is supplied.",
+      "questions": [
+        "Which materials or equipment have helped you do your work right?",
+        "Where, if anywhere, do you still encounter difficulty getting what you need for your work?",
+        "What resource practice would you want the Laboratory team to keep?"
+      ]
+    }
+  ],
+  "Unique Relationship": [
+    {
+      "scenario": "Illustrative: Human Resources, Q04 recognition and Q06 development have a stronger association than the benchmark; their score directions are not specified.",
+      "questions": [
+        "Where, if anywhere, do recognition and encouragement of your development feel connected in your experience?",
+        "What feedback, if any, has helped you understand development opportunities in your Human Resources work?",
+        "What would you want your Human Resources team to understand about recognition and development in your experience?"
+      ]
+    },
+    {
+      "scenario": "Illustrative: Clinical Operations, Q01 expectations and Q08 purpose have a weaker association than the benchmark; their score directions are not specified.",
+      "questions": [
+        "How clear are your work expectations when your tasks feel especially meaningful?",
+        "Where, if anywhere, do clear expectations and a sense of purpose feel separate in your work?",
+        "What part of your work feels most meaningful to you?"
+      ]
+    }
+  ],
+  "Connected Weakness": [
+    {
+      "scenario": "Illustrative: Facilities and Operations, Q00 overall satisfaction, Q04 recognition and Q05 personal support all below benchmark with qualifying positive pairwise correlations.",
+      "questions": [
+        "When, if at all, have you felt that your work was noticed in the past seven days?",
+        "Where, if anywhere, do recognition and feeling cared about seem connected in your experience?",
+        "What part of working in Facilities and Operations matters most to your overall satisfaction here?"
+      ]
+    },
+    {
+      "scenario": "Illustrative: Nursing, Q02 materials and equipment and Q11 progress conversations both below benchmark with a qualifying positive correlation.",
+      "questions": [
+        "What has your access to the materials and equipment you need been like at work?",
+        "What topics, if any, came up when someone talked with you about your progress in the past six months?",
+        "What would you most want someone at work to understand about the support you need to do your job right?"
+      ]
+    }
+  ],
+  "Connected Strength": [
+    {
+      "scenario": "Illustrative: Diagnostic Imaging, Q07 opinions, Q08 purpose and Q09 commitment to quality all above benchmark with qualifying positive pairwise correlations.",
+      "questions": [
+        "When do you feel that your opinions count during decisions about your work?",
+        "What aspects of your work help you see its connection to the organization's purpose?",
+        "Which team practice supporting quality work would you most want to keep?"
+      ]
+    },
+    {
+      "scenario": "Illustrative: Information Technology, Q00 overall satisfaction and Q03 opportunities to use strengths both above benchmark with a qualifying positive correlation.",
+      "questions": [
+        "When do you feel most able to use your strengths at work?",
+        "What aspects of your workplace experience matter most to your overall satisfaction?",
+        "Which opportunity to use your abilities would you most want to preserve?"
+      ]
+    }
+  ]
+}

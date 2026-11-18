@@ -4,7 +4,7 @@ No analytical qualification, persistence or independent progress algorithm lives
 """
 from collections import Counter
 import json
-from .config import QUESTIONS, WORDING
+from .config import QUESTIONS, WORDING, SHORT, HIERARCHY
 from .analytics import QUALIFICATION_POLICY
 
 RELATIONSHIPS={'Connected Strength','Connected Weakness','Unique Relationship'}
@@ -25,6 +25,7 @@ def build_report_context(repo,store,team_id,year,options,progress_fn,*,technical
     names={t['team_id']:t['team_name'] for t in teams}
     context={'scope':{'team_id':team_id,'team_name':'Willowmere Health — All Teams' if organization else names[team_id],
         'year':year,'organization_wide':organization},'audience':options.audience.value,'target_pages':options.pages,
+        'layout':options.layout,
         'selected_content':[category for category in LABELS if category in selected],'categories':{},'evidence':[],
         'interpretation':[
             'Largest benchmark gaps are descriptive priorities, not causal impact estimates.',
@@ -47,7 +48,11 @@ def build_report_context(repo,store,team_id,year,options,progress_fn,*,technical
         summary=repo.score_summary(team_id,year)
         history=[h for h in summary['history'] if h['year']<=year]
         previous=next((h for h in history if h['year']==year-1),None)
-        rows=[{'question':q,'wording':WORDING[QUESTIONS.index(q)],'mean':summary['questions'][q]['mean'],
+        rows=[{'question':q,'wording':WORDING[QUESTIONS.index(q)],'short':SHORT[QUESTIONS.index(q)],
+               'hierarchy':HIERARCHY[QUESTIONS.index(q)],'percentile':summary['questions'][q]['percentile'],
+               'distribution':summary['questions'][q]['distribution'],
+               'agree_percent':100*sum(summary['questions'][q]['distribution'][3:])/summary['respondents'],
+               'mean':summary['questions'][q]['mean'],
                'benchmark_mean':summary['questions'][q]['benchmark_mean'],'gap':summary['questions'][q]['gap'],
                'change_from_previous':summary['questions'][q]['mean']-previous['questions'][q] if previous else None} for q in QUESTIONS]
         prior_by_team={tid:repo.score_summary(tid,year-1)['questions'] for tid in names} if year>2022 else {}
@@ -69,8 +74,12 @@ def build_report_context(repo,store,team_id,year,options,progress_fn,*,technical
                 'recorded_total':sum(t['questions'][q]['total'] for t in progress)})
         descriptive={'overall':summary['overall'],'overall_definition':'Pooled mean of Q01–Q12; Q00 is reported separately.',
             'benchmark_overall':float(repo.benchmark_year(year)[QUESTIONS[1:]].mean().mean()),
-            'respondents':summary['respondents'],'questions':rows,
-            'history':[{'year':h['year'],'overall':h['overall'],'questions':h['questions'],'benchmark':h['benchmark']} for h in history],
+            'respondents':summary['respondents'],'overall_percentile':summary['overall_percentile'],
+            'percentile_definition':summary['percentile_definition'],'engagement_groups':summary['levels'],
+            'questions':rows,
+            'history':[{'year':h['year'],'respondents':h['respondents'],'overall':h['overall'],'questions':h['questions'],'benchmark':h['benchmark'],
+                        'benchmark_overall':sum(h['benchmark'][q] for q in QUESTIONS[1:])/12,
+                        'overall_percentile':h['overall_percentile'],'levels':h['levels']} for h in history],
             'largest_positive_gaps':[r['question'] for r in sorted(rows,key=lambda r:-r['gap']) if r['gap']>0][:3],
             'largest_negative_gaps':[r['question'] for r in sorted(rows,key=lambda r:r['gap']) if r['gap']<0][:3],
             'recorded_progress':progress,'question_progress':question_progress}
@@ -162,6 +171,32 @@ def build_report_context(repo,store,team_id,year,options,progress_fn,*,technical
         context['categories'][category].update(available=available)
         if not matching:add(category,LABELS[category]+' — no available records',{'available':False,'message':'No applicable saved information is available for this selected scope.'})
         context['categories'][category]['evidence_ids']=[e['id'] for e in evidence if e['category']==category]
+    if options.layout=='analyst' and not organization and options.pages>=6:
+        from .report_design import select_focus
+        from .analytics import correlation_matrix
+        import numpy as np
+        focus,_=select_focus(figures)
+        histories={}
+        for finding in focus:
+            item=finding.get('relationship')
+            if not item:continue
+            history=[]
+            for wave in range(2022,year+1):
+                team_frame=repo.selected(team_id,wave)
+                benchmark_frame=repo.benchmark_year(wave)
+                team_r=correlation_matrix(team_frame[QUESTIONS].to_numpy(dtype=float))
+                benchmark_r=correlation_matrix(benchmark_frame[QUESTIONS].to_numpy(dtype=float))
+                edges=[]
+                for edge in item['edges']:
+                    a,b=edge['a'],edge['b'];i,j=QUESTIONS.index(a),QUESTIONS.index(b)
+                    rt,rb=float(team_r[i,j]),float(benchmark_r[i,j])
+                    edges.append({'a':a,'b':b,'team_r':rt if np.isfinite(rt) else None,
+                                  'benchmark_r':rb if np.isfinite(rb) else None})
+                present=any(candidate['displayed'] and candidate['type']==item['type'] and
+                            candidate['questions']==list(item['questions']) for candidate in repo.analysis(team_id,wave)['inventory'])
+                history.append({'year':wave,'edges':edges,'present':present})
+            histories[item['label']]=history
+        figures['relationship_history']=histories
     context['evidence']=evidence
     # Availability is code-owned; the AI cannot turn missing saved questions into
     # a claim that a manager already generated or asked them.

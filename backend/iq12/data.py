@@ -68,7 +68,7 @@ class DataRepository:
                 role_ids = self.tables["benchmark"]["teams"].query("team_name == @role").team_id
                 historical_refs = b[b.team_id.isin(role_ids)].groupby("team_id")[QUESTIONS].mean()
             employee_scores = f[QUESTIONS[1:]].mean(axis=1)
-            historical.append({"overall_percentile": percentile(float(employee_scores.mean()), historical_refs[QUESTIONS[1:]].mean(axis=1)),
+            historical.append({"respondents":len(f),"overall_percentile": percentile(float(employee_scores.mean()), historical_refs[QUESTIONS[1:]].mean(axis=1)),
                                "levels": {"engaged": int((employee_scores>=4).sum()), "not_engaged": int(((employee_scores>=3)&(employee_scores<4)).sum()), "actively_disengaged": int((employee_scores<3).sum())},
                                "year": y, "overall": float(f[QUESTIONS[1:]].mean().mean()),
                                "questions": {q: float(f[q].mean()) for q in QUESTIONS},

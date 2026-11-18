@@ -83,9 +83,9 @@ for (const width of [1440, 390]) {
       );
       const style = getComputedStyle(element);
       return {
-        unconstrained:
-          style.maxHeight === "none" &&
-          element.scrollHeight <= element.clientHeight + 1,
+        bounded:
+          style.maxHeight !== "none" &&
+          element.scrollHeight > element.clientHeight + 1,
         wrapped: paragraphs.every(
           (p) =>
             p.scrollWidth <= p.clientWidth + 1 &&
@@ -98,7 +98,7 @@ for (const width of [1440, 390]) {
       };
     });
     expect(layout).toEqual({
-      unconstrained: true,
+      bounded: true,
       wrapped: true,
       pageFits: true,
       preservesLines: true,
@@ -229,8 +229,8 @@ for (const scenario of [
     await expect(alert).toContainText(scenario.message);
     await expect(input).toHaveValue('Please explain this finding');
     await expect(page.locator('.error-banner')).toHaveCount(0);
-    await expect(page.locator('.suggestions-panel').locator('xpath=following-sibling::*[1]')).toHaveClass(/chat-alert/);
-    await expect(page.locator('.chat-alert').locator('xpath=following-sibling::*[1]')).toHaveClass(/chat-panel/);
+    await expect(page.locator('.detection-chat .chat-alert')).toHaveCount(1);
+    await expect(page.locator('.detection-chat .chat-input')).toBeVisible();
   });
 }
 

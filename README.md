@@ -27,9 +27,10 @@ back. The existing packaged reference index is shared read-only.
 
 Recent improvements include the shared research-grounded Daily Tip, interactive
 Team Performance legend, accessibility and workflow styling, task-specific AI
-quality guards and retrieval, and audience-specific reports. Reports offer a
-measured **1–10 page maximum printable summary**, with the original draft and
-evidence retained separately on screen. See [report behavior and validation](docs/AI_GENERATED_REPORTS.md),
+quality guards and retrieval, and audience-specific reports. The current local
+team-report redesign uses a fixed analyst structure, a requested 1–10-page
+length, PDF printing, and editable Word download. Final real-GWU content and
+Word pagination checks remain pending. See [report behavior and validation](docs/AI_GENERATED_REPORTS.md),
 [AI quality improvements](docs/AI_QUALITY_IMPROVEMENTS.md), and the
 [GitHub update record](docs/GITHUB_UPDATE_2026_11_08.md).
 

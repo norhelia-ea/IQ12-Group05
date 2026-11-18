@@ -29,6 +29,7 @@ class ChatInput(BaseModel):
 
 from enum import Enum
 from pydantic import ConfigDict, model_validator
+from typing import Literal
 
 
 class ReportAudience(str, Enum):
@@ -50,9 +51,16 @@ class ReportInput(BaseModel):
     pages: int = Field(default=2, ge=1, le=10, strict=True)
     audience: ReportAudience = ReportAudience.myself
     content: list[ReportContent] = Field(min_length=1, max_length=5)
+    layout: Literal['legacy','analyst'] = 'legacy'
 
     @model_validator(mode='after')
     def unique_categories(self):
         if len(set(self.content)) != len(self.content):
             raise ValueError('Select each report content category only once')
+        if self.layout=='analyst' and set(self.content)!={item for item in ReportContent}:
+            raise ValueError('The analyst report requires the fixed complete content structure')
         return self
+
+
+class ReportDownloadInput(BaseModel):
+    report_id: str = Field(pattern=r'^[a-f0-9]{64}$')

@@ -225,10 +225,10 @@ def test_overlapping_trio_question_plan_explores_distinct_combination(flow):
     other=next(i for i in inventory if i['type']=='Connected Weakness' and i['questions']==['Q04','Q05','Q08'])
     store.save_snapshot_generation('test-overlap',first,{'snapshot_id':str(uuid4()),'questions':['Shared praise and care question?']},[],V2_POLICY_VERSION,DETAILS_PROMPT_VERSION,service.retriever.fingerprint)
     context,_=service.context(other,'')
-    assert [p['purpose'] for p in context['question_plan']]==['work_context_hypothesis','resource_or_process_hypothesis','communication_or_visibility_hypothesis']
+    assert [p['purpose'] for p in context['question_plan']]==['concrete_experience','possible_obstacle','employee_priority']
     assert set(context['eligible_themes'])==set(other['questions'])
     assert context['related_suggestions'][0]['questions']==['Shared praise and care question?']
-    assert 'different plausible mechanisms' in context['question_focus']
+    assert 'different informational purposes' in context['question_focus']
     assert not calls
 
 

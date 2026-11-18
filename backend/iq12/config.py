@@ -53,5 +53,5 @@ WORDING = [
     "In the last six months, someone at work has talked to me about my progress.",
     "This last year, I have had opportunities at work to learn and grow.",
 ]
-SHORT = ["Overall satisfaction", "Clear expectations", "Resources & equipment", "Using strengths", "Recognition", "Personal support", "Development", "Employee voice", "Purpose", "Commitment to quality", "Connection", "Progress conversations", "Learning & growth"]
+SHORT = ["Overall Satisfaction", "Clear Expectations", "Materials & Equipment", "Able to Be My Best", "Recognition", "Personal Support", "Urged Development", "Opinions Count", "Important Mission", "Commitment to Quality", "A Best Friend", "Progress Conversations", "Learning & Growth"]
 HIERARCHY = ["Overall Satisfaction"] + ["Basic Needs"] * 2 + ["Individual Contribution"] * 4 + ["Teamwork"] * 4 + ["Growth"] * 2

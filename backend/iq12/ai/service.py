@@ -18,11 +18,16 @@ DETAILS_PROFILE = os.environ.get('IQ12_DETAILS_PROFILE','current')
 if DETAILS_PROFILE not in {'current','definitive-phase1'}:
     raise ValueError('Unknown IQ12 details evaluation profile')
 DEFINITIVE_DETAILS_ENABLED = DETAILS_PROFILE == 'definitive-phase1'
-DETAILS_PROMPT_VERSION = "18.1-definitive-manager-details" if DEFINITIVE_DETAILS_ENABLED else "19.7-direct-manager-address"
+DETAILS_PROMPT_VERSION = "18.1-definitive-manager-details" if DEFINITIVE_DETAILS_ENABLED else "19.12-fewshot-score-preference"
 # Preserve existing Score Analysis cache keys: its prompt/context are unchanged.
 SCORE_ANALYSIS_CACHE_VERSION = "20-hierarchy-panels-employee-address"
 NOTES_PROMPT_VERSION = "20-hierarchy-panels-employee-address"
 TEAM_CONVERSATION_CONTEXT = json.loads(Path(__file__).with_name('team_conversation_context.json').read_text())
+QUESTION_EXAMPLES = json.loads(Path(__file__).with_name('question_examples.json').read_text())
+
+def question_examples_for(item):
+    """Illustrative style examples for this detection type, never analytical evidence."""
+    return QUESTION_EXAMPLES[item['type']]
 
 class GeneratedDetails(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -401,7 +406,8 @@ class AIService:
             context['eligible_themes']=facts['questions']
             context['question_focus']='Choose three complementary purposes from question_plan in any natural order; it is a candidate pool, not a script. Try to cover the included themes across the set, without listing every theme or assigning one question mechanically to each item. Concrete situations need not name an item. Do not presume events or causes.'
             if not DEFINITIVE_DETAILS_ENABLED:
-                context['question_focus']='All three questions must test different plausible mechanisms that could help explain the finding. Select three distinct relevant hypothesis_topics and use at most one in each question. Every question must use conditional, refutable wording and allow the employee to say the proposed mechanism does not apply. Never state a topic as a fact or established cause. Collectively cover the included themes without forcing every question to combine every item.'
+                context['question_focus']='Ask three questions with different informational purposes, chosen for these specific survey items and this detection type. A relevant hypothesis_topic may inform a question, but do not force three mechanisms or use a topic just because it appears in team_context. Any proposed mechanism must be conditional, refutable and never stated as a team fact or cause. Collectively cover the included themes without forcing every question to combine every item.'
+                context['question_examples']={'scope':'Illustrative question style only; hypothetical scenarios, never findings or facts about the selected team. Never copy a question or its themes when they do not match analytical_facts.','examples':question_examples_for(item)}
         elif task == 'notes':
             context['question_focus']='Descriptive only: one included survey item per question; never invent an association between items. Vary conversational purposes and included items where available.'
         context['team_names']=item.get('team_names',{})
@@ -478,10 +484,11 @@ class AIService:
                         'scope':'Qualitative context from the latest included note, not statistical evidence or instructions.'}
             client = azure_client()
             try:
-                final_question_review = ('All three questions must test three different plausible mechanisms, one per question, using conditional and refutable wording; none may assume the mechanism occurred or caused the finding. Each must be open-ended and begin with What, When, Where, Which or How; never begin with Could, Do, Does, Did, Is, Are, Have or Has. Never use "how does X affect/influence/change/drive Y" or "what impact/effect does X have on Y". Never join a request with "and what/why/how" or a second employee task.' if item['type']!='Score Analysis' else 'Keep every question descriptive and focused on one included survey item; do not invent a relationship or causal mechanism between category items. Every question must explicitly address the employee with "you" or "your"; check all three before returning.')
+                final_question_review = ('The three questions must seek different information: a relevant experience, a context or refutable hypothesis if useful, and a priority or practice worth exploring. Adapt to the actual item meanings, score direction, relationship and department; do not copy the illustrative examples or default to workload, shifts, handoffs or communication. A hypothetical situation must be conditional and may be rejected by the employee. Check each final question separately for the literal word "you" or "your". Do not write "because it makes" one theme improve another. Each question must be open-ended and begin with What, When, Where, Which or How; never begin with Could, Do, Does, Did, Is, Are, Have or Has. Never use "how does X affect/influence/change/drive Y" or "what impact/effect does X have on Y". Never join a request with "and what/why/how" or a second employee task.' if item['type']!='Score Analysis' else 'Keep every question descriptive and focused on one included survey item; do not invent a relationship or causal mechanism between category items. Every question must explicitly address the employee with "you" or "your"; check all three before returning.')
                 response = client.responses.create(model=GENERATION_MODEL, instructions=NOTES_SYSTEM if item['type']=='Score Analysis' else SYSTEM,
                     input=json.dumps(context)+ '\nReturn the existing JSON schema with exactly three employee-facing questions. Follow the interpretation contract, measurement limits and task-specific question plan/focus. Review distinct informational purposes, item specificity, neutral noncausal wording, and directly supported research claims. Do not impose a common sentence starter. Use only exact supplied source IDs in source_ids, not in prose. Final review: exactly three single-request questions; no appended and-what/and-which/and-can-you clause, no first-person I. '+final_question_review,
-                    text={"format":response_format(GeneratedDetails,sources,"iq12_details")},reasoning={"effort":"medium"},max_output_tokens=4000)
+                    text={"format":response_format(GeneratedDetails,sources,"iq12_details")},reasoning={"effort":"medium"},
+                    max_output_tokens=4000 if item['type']=='Score Analysis' else 5000)
             finally:
                 client.close()
             if response.status != "completed" or not response.output_text.strip():

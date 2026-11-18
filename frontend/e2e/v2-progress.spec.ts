@@ -37,7 +37,7 @@ test("v2 score notes cannot complete relationships and status follows the same r
   ).toHaveCount(0);
   await expect(page.getByLabel("Related progress items")).toHaveCount(0);
   await page
-    .getByLabel("Understand this detection")
+    .getByRole("textbox", { name: "Team feedback notes" })
     .fill("Phase 3 browser fixture: score context only.");
   await page.getByRole("button", { name: "Save notes", exact: true }).click();
   await expect(

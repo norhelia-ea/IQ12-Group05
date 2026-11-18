@@ -94,6 +94,11 @@ def test_all_teams_uses_question_coverage_not_team_networks(report_flow):
     assert 'edges' not in json.dumps(ctx)
     assert all(t['done']==0 for t in result['figures']['descriptive']['recorded_progress'])
     assert all(q['score_change'] is not None for q in result['figures']['descriptive']['question_progress'])
+    export=c.post('/api/ai/report/docx?team_id=all&year=2026',json={'report_id':result['report_id']})
+    assert export.status_code==200
+    assert export.content[:2]==b'PK'
+    assert 'Organization_Engagement_Report_2026.docx' in export.headers['content-disposition']
+    assert len(calls)==1
 
 
 def test_first_year_has_no_future_history_and_no_fabricated_improvement(report_flow):

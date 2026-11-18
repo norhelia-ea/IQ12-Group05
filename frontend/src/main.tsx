@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useId } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState, useId } from "react";
 import { createRoot } from "react-dom/client";
 import { createPortal } from "react-dom";
 import {
@@ -49,6 +49,7 @@ import {
   Trend,
   TypeBadge,
   typeDescriptions,
+  detectionDescription,
 } from "./components";
 import "./style.css";
 import { DetectionHeatmap, TeamScoreHeatmap } from "./TeamScoreHeatmap";
@@ -64,7 +65,7 @@ import {
 } from "./presentation";
 import { useDetectionAI } from "./useDetectionAI";
 
-import {CalculationHelp, ScoreNotesCard, RelationshipHistory, ContainedPairHistory} from "./CompletionPanels";
+import {CalculationHelp, ScoreNotesCard, RelationshipHistory} from "./CompletionPanels";
 import {useScoreNotes} from "./useScoreNotes";
 
 import { ReportLauncher } from "./Report";
@@ -77,6 +78,20 @@ type ChatIssue = {
   retry: boolean;
   kind: "busy" | "session" | "network" | "unavailable" | "stale" | "other";
 };
+
+function dynamicsPrompt(finding: Finding): string {
+  if (finding.type === "Connected Weakness")
+    return "What are some common themes, scenarios, or other factors that could be contributing to these lower scores all being connected?";
+  if (finding.type === "Connected Strength")
+    return "What are some common themes, scenarios, or other factors that could be contributing to these higher scores all being connected?";
+  if (finding.type === "Unique Relationship") {
+    const below = finding.edges.every(edge => edge.team_r < edge.benchmark_r);
+    const above = finding.edges.every(edge => edge.team_r > edge.benchmark_r);
+    if (below || above)
+      return `Why might employees in this team be ${below ? "less" : "more"} likely to have similar scores between the questions involved relative to the benchmark?`;
+  }
+  return "What possible experiences could help us understand this finding without assuming a cause?";
+}
 
 export function describeChatError(error: unknown): ChatIssue {
   if (!(error instanceof APIError)) {
@@ -121,6 +136,11 @@ function App() {
   const [chatNotice,setChatNotice]=useState("");
   const [chatRetryText,setChatRetryText]=useState("");
   const chatAlertRef=useRef<HTMLDivElement>(null);
+  const chatHistoryRef=useRef<HTMLDivElement>(null);
+  const chatInputRef=useRef<HTMLTextAreaElement>(null);
+  const followLatestRef=useRef(true);
+  const [chatExpanded,setChatExpanded]=useState(true);
+  const [notesExpanded,setNotesExpanded]=useState(true);
   const [evidence, setEvidence] = useState<any>(null),
     [questionModal, setQuestionModal] = useState(""),
     [access, setAccess] = useState<Team[] | null>(null);
@@ -278,6 +298,7 @@ function App() {
     setChatError(null);
     setChatNotice("");
     setChatRetryText("");
+    followLatestRef.current=true;
     if (!active) return;
     let live = true;
     api<Message[]>("/ai/history?" + params(team, year, active.id))
@@ -291,6 +312,10 @@ function App() {
       live = false;
     };
   }, [active?.id, team, year]);
+  useLayoutEffect(() => {
+    const history=chatHistoryRef.current;
+    if (chatExpanded && history && followLatestRef.current) history.scrollTop=history.scrollHeight;
+  },[messages,chatExpanded]);
   useEffect(()=>{
     setChatError(null);
     setChatNotice("");
@@ -365,9 +390,13 @@ function App() {
       setBusy(false);
     }
   }
+  function fillChatPrompt(text:string) {
+    setMessage(text);
+    chatInputRef.current?.focus();
+  }
   useEffect(()=>{
-    if(chatError || chatNotice) chatAlertRef.current?.scrollIntoView({behavior:"smooth",block:"nearest"});
-  },[chatError,chatNotice]);
+    if(chatExpanded && (chatError || chatNotice)) chatAlertRef.current?.scrollIntoView({behavior:"smooth",block:"nearest"});
+  },[chatError,chatNotice,chatExpanded]);
   async function openEvidence() {
     if (!active) return;
     try {
@@ -848,9 +877,9 @@ function App() {
                       <>
                         <div className="network-context">
                           <span>{active.questions.join(" + ")}</span>
-                          <p>{typeDescriptions[active.type]}</p>
                         </div>
                         {active.type === "Unique Relationship" && active.questions.length === 3 && <p className="muted">All three pairs differ from their benchmark correlations in the same direction. This groups pairwise findings; it is not a joint three-variable test.</p>}
+                        <p className="detection-description">{detectionDescription(active)}</p>
                         <Network finding={active} questions={boot.questions} />
                         <div className="network-footnote">
                           Relationships describe associations, not causal
@@ -1052,137 +1081,59 @@ function App() {
                             <p>{notesAI.preserved_feedback.feedback}</p>
                           </details>
                         )}
-                        {active.type === "Unique Relationship" && active.questions.length === 3 && (
-                          <ContainedPairHistory key={`pair-history-${active.id}`} team={team} year={year} finding={active}/>
-                        )}
-                        <details className="saved-notes" key={active.id}>
-                          <summary>
-                            {notesAI.notes.length
-                              ? `Saved Notes (${notesAI.notes.length})`
-                              : "No Saved Notes"}
-                          </summary>
-                          {[...notesAI.notes].reverse().map((note) => (
-                            <div className="saved-note-row" key={note.note_id}>
-                              <button
-                                className="text-button saved-note-preview"
-                                onClick={() => setNotePreview(note)}
-                              >
-                                <time dateTime={note.saved_at}>
-                                  {new Date(note.saved_at).toLocaleString()}
-                                </time>
-                                <span>
-                                  {note.text.length > 100
-                                    ? note.text.slice(0, 100) + "…"
-                                    : note.text}
-                                </span>
-                              </button>
-                              <button
-                                className="icon-button"
-                                aria-label="Restore AI snapshot"
-                                title={
-                                  note.snapshot_id
-                                    ? "Restore the first successful AI output using this note and its predecessors"
-                                    : "No successful AI snapshot was recorded for this note"
-                                }
-                                disabled={!note.snapshot_id || notesAI.blocked}
-                                onClick={() =>
-                                  note.snapshot_id &&
-                                  notesAI.restore(note.snapshot_id)
-                                }
-                              >
-                                <History size={18} />
-                              </button>
-                              {!note.snapshot_id && (
-                                <small>AI snapshot not available</small>
-                              )}
-                            </div>
-                          ))}
-                        </details>
-                        {notesAI.saved && (
-                          <p className="note-confirmation" role="status">
-                            Note saved.{" "}
-                            {notesAI.generating
-                              ? "Updating AI automatically…"
-                              : ""}
-                          </p>
-                        )}
-                        <div className="feedback-row">
-                          <label htmlFor="feedback">
-                            Understand this detection{" "}
-                            <small>
-                              Optional · shared with authorized managers of this
-                              team
-                            </small>
-                          </label>
-                          <button
-                            type="button"
-                            className="quick-understand"
-                            disabled={busy || notesAI.loading || notesAI.generating}
-                            onClick={()=>void send("Help me understand this finding")}
-                          >
-                            Help me understand this finding <ArrowUpRight size={12}/>
+                        <section className="detection-chat" aria-label="Understand this detection">
+                          <button type="button" className="chat-toggle" aria-expanded={chatExpanded}
+                            aria-controls="detection-chat-body" onClick={()=>setChatExpanded(value=>!value)}>
+                            <span>Understand this detection</span><ChevronDown size={18}/>
                           </button>
-                          <textarea
-                            id="feedback"
-                            value={notesAI.draft}
-                            onChange={(e) => notesAI.setDraft(e.target.value)}
-                            aria-describedby="feedback-privacy"
-                            placeholder="Ask about this finding, or let IQ12 know any information you already have to help improve generated notes and questions."
-                            maxLength={4000}
-                          />
-                          <small id="feedback-privacy" className="muted">Keep notes free of employee names and sensitive information.</small>
-                          <div className="feedback-actions">
-                            <span
-                              className={
-                                addressed ? "addressed-label" : "muted"
-                              }
-                            >
-                              {addressed ? (
-                                <>
-                                  <Check size={14} />
-                                  Addressed
-                                </>
-                              ) : active.counts_toward_progress ? (
-                                "Addressed means reviewed by a manager, not a proven improvement."
-                              ) : (
-                                "Progress is tracked independently through the related relationships."
-                              )}
-                            </span>
-                            <div>
-                              <button
-                                className="text-button"
-                                disabled={
-                                  notesAI.blocked || !notesAI.draft.trim()
-                                }
-                                onClick={() => notesAI.saveNote()}
-                              >
-                                {notesAI.saved ? (
-                                  <>
-                                    <Check size={14} />
-                                    Saved
-                                  </>
-                                ) : (
-                                  "Save notes"
-                                )}
-                              </button>
-                              {active.counts_toward_progress && (
-                                <button
-                                  className={
-                                    addressed
-                                      ? "secondary-button"
-                                      : "primary-button"
-                                  }
-                                  onClick={() => saveStatus(!addressed)}
-                                  disabled={saving}
-                                >
-                                  <Check size={15} />
-                                  {addressed
-                                    ? "Reopen issue"
-                                    : "Mark as addressed"}
-                                </button>
-                              )}
+                          {chatExpanded && <div id="detection-chat-body" className="detection-chat-body">
+                            <div className="chat-prompts">
+                              <button type="button" onClick={()=>fillChatPrompt(dynamicsPrompt(active))}>Suggest Possible Dynamics</button>
+                              <button type="button" onClick={()=>fillChatPrompt("If the detection is not discussed with employees, how might this affect their team and workplace?")}>Industry Impact</button>
+                              <button type="button" onClick={()=>fillChatPrompt("Based on the detection, what are some additional questions I could ask the employees on this team?")}>Questions to Ask</button>
                             </div>
-                          </div>
+                            {(chatError || chatNotice) && <div ref={chatAlertRef}
+                              className={`chat-alert ${chatError ? "chat-alert-error" : "chat-alert-info"}`}
+                              role={chatError ? "alert" : "status"}>
+                              <CircleHelp size={18}/><span>{chatError?.message ?? chatNotice}</span>
+                              <div>
+                                {chatError?.retry && <button className="secondary-button" onClick={()=>void send(chatRetryText,false)}>Retry</button>}
+                                {chatError?.kind==="session" && <button className="secondary-button" onClick={()=>{const select=document.querySelector<HTMLSelectElement>('[aria-label="Manager view"]');select?.focus();select?.showPicker?.();}}>Select manager profile</button>}
+                                <button className="icon-button" aria-label="Dismiss chat message" onClick={()=>{setChatError(null);setChatNotice("");}}><X size={16}/></button>
+                              </div>
+                            </div>}
+                            <div ref={chatHistoryRef} className="chat-history" aria-live="polite"
+                              onScroll={(event)=>{const el=event.currentTarget;followLatestRef.current=el.scrollHeight-el.clientHeight-el.scrollTop<72;}}>
+                              {messages.map((m,i)=><div key={m.id ?? i} className={`chat-message ${m.role}`}>
+                                <span>{m.role === "user" ? "YOU" : "IQ¹²"}</span>
+                                <p>{m.content}</p><Sources citations={m.citations ?? []}/>
+                              </div>)}
+                            </div>
+                            <label htmlFor="detection-chat-input">Ask IQ12 more questions about this detection.</label>
+                            <div className="chat-input">
+                              <textarea ref={chatInputRef} id="detection-chat-input" aria-label="Message IQ12"
+                                value={message} onChange={e=>setMessage(e.target.value)}
+                                onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey&&!event.nativeEvent.isComposing&&event.nativeEvent.keyCode!==229){event.preventDefault();if(!event.repeat)void send();}}}
+                                aria-describedby="chat-keyboard-hint" placeholder="Ask IQ12 about this detection…" maxLength={4000}/>
+                              <button className="primary-button" aria-label="Send message"
+                                disabled={busy || notesAI.loading || notesAI.generating || !message.trim()}
+                                onClick={()=>void send()}>
+                                {busy?<LoaderCircle size={17} className="spin"/>:<Send size={17}/>}</button>
+                            </div>
+                            <small id="chat-keyboard-hint">{notesAI.loading || notesAI.generating ? "IQ12 is preparing this finding's details…" : "Enter to send · Shift + Enter for a new line"}</small>
+                            <small className="muted">Keep notes free of employee names and sensitive information.</small>
+                            <div className="ai-disclaimer">AI supports exploration. Your judgment and your team’s experience guide the next step.</div>
+                          </div>}
+                        </section>
+                        <div className="feedback-actions">
+                          <span className={addressed ? "addressed-label" : "muted"}>
+                            {addressed ? <><Check size={14}/> Addressed</> : active.counts_toward_progress
+                              ? "Addressed means reviewed by a manager, not a proven improvement."
+                              : "Progress is tracked independently through the related relationships."}
+                          </span>
+                          {active.counts_toward_progress && <button className={addressed ? "secondary-button" : "primary-button"}
+                            onClick={()=>saveStatus(!addressed)} disabled={saving}>
+                            <Check size={15}/>{addressed ? "Reopen issue" : "Mark as addressed"}</button>}
                         </div>
                       </section>
                       <section className="panel suggestions-panel">
@@ -1223,103 +1174,43 @@ function App() {
                           </p>
                         )}
                       </section>
-                      {(chatError || chatNotice) && (
-                        <div
-                          ref={chatAlertRef}
-                          className={`chat-alert ${chatError ? "chat-alert-error" : "chat-alert-info"}`}
-                          role={chatError ? "alert" : "status"}
-                        >
-                          <CircleHelp size={18}/>
-                          <span>{chatError?.message ?? chatNotice}</span>
-                          <div>
-                            {chatError?.retry && <button className="secondary-button" onClick={()=>void send(chatRetryText,false)}>Retry</button>}
-                            {chatError?.kind==="session" && <button className="secondary-button" onClick={()=>{const select=document.querySelector<HTMLSelectElement>('[aria-label="Manager view"]');select?.focus();select?.showPicker?.();}}>Select manager profile</button>}
-                            <button className="icon-button" aria-label="Dismiss chat message" onClick={()=>{setChatError(null);setChatNotice("");}}><X size={16}/></button>
-                          </div>
-                        </div>
-                      )}
                       <section className="panel chat-panel">
-                        <div className="section-header">
-                          <h3>
-                            <span className="step-number">5</span> Chat with IQ
-                            <sup>12</sup>
-                          </h3>
-                          <span className="assistant-label">
-                            <Sparkles size={13} />
-                            Team context connected
-                          </span>
-                        </div>
-                        <p className="section-description">
-                          Ask the questions above. Then add your notes or context
-                          to help shape more suggested questions.
-                        </p>
-                        <div className="chat-prompts">
-                          {[
-                            "What should I ask my team?",
-                            "Help me explore our conversation feedback",
-                          ].map((t) => (
-                            <button key={t} disabled={notesAI.loading || notesAI.generating} onClick={() => setMessage(t)}>
-                              {t}
-                              <ArrowUpRight size={12} />
-                            </button>
-                          ))}
-                        </div>
-                        {messages.length > 0 && (
-                          <div className="chat-history" aria-live="polite">
-                            {messages.map((m, i) => (
-                              <div
-                                key={m.id ?? i}
-                                className={`chat-message ${m.role}`}
-                              >
-                                <span>
-                                  {m.role === "user" ? "YOU" : "IQ¹²"}
-                                </span>
-                                <p>{m.content}</p>
-                                <Sources citations={m.citations ?? []} />
-                              </div>
-                            ))}
+                        <button type="button" className="chat-toggle" aria-expanded={notesExpanded}
+                          aria-controls="saved-notes-body" onClick={()=>setNotesExpanded(value=>!value)}>
+                          <span><span className="step-number">5</span> Chat with IQ<sup>12</sup></span><ChevronDown size={18}/>
+                        </button>
+                        {notesExpanded && <div id="saved-notes-body">
+                          <p className="section-description">Ask the questions above. Then add your notes or context to help shape more suggested questions.</p>
+                          <details className="saved-notes" key={active.id}>
+                            <summary>{notesAI.notes.length ? `Saved Notes (${notesAI.notes.length})` : "No Saved Notes"}</summary>
+                            {[...notesAI.notes].reverse().map(note=><div className="saved-note-row" key={note.note_id}>
+                              <button className="text-button saved-note-preview" onClick={()=>setNotePreview(note)}>
+                                <time dateTime={note.saved_at}>{new Date(note.saved_at).toLocaleString()}</time>
+                                <span>{note.text.length>100 ? note.text.slice(0,100)+"…" : note.text}</span>
+                              </button>
+                              <button className="icon-button" aria-label="Restore AI snapshot"
+                                title={note.snapshot_id ? "Restore the first successful AI output using this note and its predecessors" : "No successful AI snapshot was recorded for this note"}
+                                disabled={!note.snapshot_id || notesAI.blocked}
+                                onClick={()=>note.snapshot_id && notesAI.restore(note.snapshot_id)}><History size={18}/></button>
+                              {!note.snapshot_id && <small>AI snapshot not available</small>}
+                            </div>)}
+                          </details>
+                          {notesAI.saved && <p className="note-confirmation" role="status">Note saved. {notesAI.generating ? "Updating AI automatically…" : ""}</p>}
+                          <div className="feedback-row">
+                            <label htmlFor="feedback">What did you learn from your team? Type in feedback to help improve generated responses
+                              <small>Optional · shared with authorized managers of this team</small>
+                            </label>
+                            <textarea id="feedback" aria-label="Team feedback notes" value={notesAI.draft}
+                              onChange={e=>notesAI.setDraft(e.target.value)} aria-describedby="feedback-privacy"
+                              placeholder="What did you learn from your team? Type in feedback to help improve generated responses"
+                              maxLength={4000}/>
+                            <small id="feedback-privacy" className="muted">Keep notes free of employee names and sensitive information.</small>
+                            <div className="notes-save-action"><button className="secondary-button"
+                              disabled={notesAI.blocked || !notesAI.draft.trim()} onClick={()=>notesAI.saveNote()}>
+                              {notesAI.saved ? <><Check size={14}/> Saved</> : "Save notes"}
+                            </button></div>
                           </div>
-                        )}
-                        <div className="chat-input">
-                          <textarea
-                            aria-label="Message IQ12"
-                            value={message}
-                            onChange={(e) => setMessage(e.target.value)}
-                            onKeyDown={(event) => {
-                              if (
-                                event.key === "Enter" &&
-                                !event.shiftKey &&
-                                !event.nativeEvent.isComposing &&
-                                event.nativeEvent.keyCode !== 229
-                              ) {
-                                event.preventDefault();
-                                if (!event.repeat) void send();
-                              }
-                            }}
-                            aria-describedby="chat-keyboard-hint"
-                            placeholder="What did you learn from your team? Type in feedback to help improve generated responses."
-                            maxLength={4000}
-                          />
-                          <button
-                            className="primary-button"
-                            aria-label="Send message"
-                            disabled={busy || notesAI.loading || notesAI.generating || !message.trim()}
-                            onClick={()=>void send()}
-                          >
-                            {busy ? (
-                              <LoaderCircle size={17} className="spin" />
-                            ) : (
-                              <Send size={17} />
-                            )}
-                          </button>
-                        </div>
-                        <small id="chat-keyboard-hint">
-                          {notesAI.loading || notesAI.generating ? "IQ12 is preparing this finding's details…" : "Enter to send · Shift + Enter for a new line"}
-                        </small>
-                        <div className="ai-disclaimer">
-                          AI supports exploration. Your judgment and your team’s
-                          experience guide the next step.
-                        </div>
+                        </div>}
                       </section>
                     </>
                   ) : (

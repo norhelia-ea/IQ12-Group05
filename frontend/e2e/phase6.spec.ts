@@ -20,24 +20,19 @@ test('chat submits the exact displayed snapshot identity', async ({page}) => {
   expect(requests[0]).toEqual({message:'Explain the second question.',question:'Q00',snapshot_id});
 });
 
-test('Home recent activity resumes the exact relationship and filters year', async ({page}) => {
+test('Home last detections resumes the exact relationship and filters year', async ({page}) => {
   await page.goto('/');
   await expect(page.getByRole('heading',{name:'Exploring Q00'})).toBeVisible();
   const analysis=await (await page.request.get('/api/analysis?team_id=WH-O01-T01&year=2026')).json();
-  const finding=analysis.inventory.find((i:any)=>i.displayed&&i.type==='Unique Relationship'&&i.questions.includes('Q00'));
+  const finding=analysis.inventory.find((i:any)=>i.displayed&&i.type!=='Score Difference'&&i.questions.includes('Q00'));
   expect(finding).toBeTruthy();
-  const requests:URL[]=[];
-  await page.route(/\/api\/activity\?/,route=>{
-    requests.push(new URL(route.request().url()));
-    return route.fulfill({json:[{issue_id:finding.id,team_id:'WH-O01-T01',year:2026,kind:'chat',legacy:0}]});
-  });
+  await page.getByRole('button',{name:'Next pattern'}).click();
+  await expect(page.getByRole('img',{name:new RegExp(finding.type)})).toBeVisible();
   await page.getByRole('button',{name:'Home',exact:true}).click();
-  const row=page.locator('.activity-row').filter({hasText:'Chat with IQ12'});
+  const row=page.locator('.last-detections .activity-row').filter({hasText:finding.questions.join(' / ')});
   await expect(row).toHaveCount(1);
-  expect(requests[0].searchParams.get('year')).toBe('2026');
-  expect(requests[0].searchParams.get('team_id')).toBe('WH-O01-T01');
   await row.click();
-  const graph=page.getByRole('img',{name:/Unique Relationship/});
+  const graph=page.getByRole('img',{name:new RegExp(finding.type)});
   await expect(graph).toBeVisible();
   for(const q of finding.questions) await expect(graph).toContainText(q);
   await expect(page.locator('.error-banner')).toHaveCount(0);

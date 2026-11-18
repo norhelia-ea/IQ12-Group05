@@ -138,12 +138,21 @@ export const typeDescriptions: Record<string, string> = {
   "Score Difference":
     "An individual question scores above or below the healthcare benchmark and meets the analytical criteria.",
   "Connected Weakness":
-    "Below-benchmark engagement areas that are strongly related and may be worth exploring together.",
+    "This detection is flagging that the questions involved have a strong correlation with each other and their scores are below the industry benchmark.",
   "Connected Strength":
-    "Above-benchmark engagement areas that are strongly related and worth understanding and sustaining.",
+    "This detection is flagging that the questions involved have a strong correlation with each other and their scores are above the industry benchmark.",
   "Unique Relationship":
-    "A relationship differs from the healthcare benchmark. The difference alone does not make it good or bad.",
+    "This detection is flagging that the questions involved have a different correlation than the industry benchmark.",
 };
+export function detectionDescription(finding: Finding): string {
+  if (finding.type !== "Unique Relationship") return typeDescriptions[finding.type];
+  const direction = finding.edges.every(edge => edge.team_r < edge.benchmark_r)
+    ? "weaker"
+    : finding.edges.every(edge => edge.team_r > edge.benchmark_r)
+      ? "stronger"
+      : "different";
+  return `This detection is flagging that the questions involved have a ${direction} correlation than the industry benchmark.`;
+}
 export function TypeBadge({ type }: { type: string }) {
   return (
     <span className={`type-badge ${type.toLowerCase().replaceAll(" ", "-")}`}>

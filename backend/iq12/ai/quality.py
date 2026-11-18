@@ -98,8 +98,6 @@ def question_plan(item,*,candidate=True):
         # Measured current guidance is prompt data, not predefined AI answers.
         plans=json.loads(Path(__file__).with_name('details_current_purposes.json').read_text())
         plan=[dict(p) for p in plans.get(item['type'],[])]
-        if item['type']=='Score Difference' and not all(s['gap']>0 for s in item['scores'].values()):
-            plan[2]={'number':3,'purpose':'priority','conversation_angle':'The employee perspective or practical priority the manager should understand about that one item.'}
         return plan
     roles=list(PURPOSES.get(item['type'],[]))
     if item['type']=='Score Difference' and all(s['gap']>0 for s in item['scores'].values()):

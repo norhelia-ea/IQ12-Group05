@@ -58,16 +58,17 @@ def test_detection_specific_purposes_without_fixed_pair_rotation(type_):
     assert all('required_themes' not in p for p in plan)
 
 
-def test_reference_guided_current_prompt_uses_distinct_refutable_mechanisms():
+def test_reference_guided_current_prompt_uses_diverse_question_purposes():
     assert module.DETAILS_PROMPT_VERSION.startswith('19')
-    assert 'All three\nquestions must test different plausible workplace mechanisms' in module.SYSTEM
+    assert 'question draws out a different kind of employee information' in module.SYSTEM
     assert 'Each question must be open-ended and begin with What, When, Where, Which, or How' in module.SYSTEM
     assert 'Do not force every question to mention\nevery item' in module.SYSTEM
     assert 'EACH question must connect at least TWO included themes' not in module.SYSTEM
+    assert 'not a checklist' in module.SYSTEM
     strength=question_plan({'type':'Connected Strength','scores':{}},candidate=False)
     weakness=question_plan({'type':'Connected Weakness','scores':{}},candidate=False)
-    assert [entry['purpose'] for entry in strength]==['work_context_hypothesis','practice_hypothesis','support_or_visibility_hypothesis']
-    assert [entry['purpose'] for entry in weakness]==['work_context_hypothesis','resource_or_process_hypothesis','communication_or_visibility_hypothesis']
+    assert [entry['purpose'] for entry in strength]==['valued_experience','work_context','sustain_practice']
+    assert [entry['purpose'] for entry in weakness]==['concrete_experience','possible_obstacle','employee_priority']
 
 
 def test_reference_guided_schema_addresses_manager_directly():
@@ -91,8 +92,46 @@ def test_team_hypotheses_are_question_context_not_detection_evidence(flow):
     team=context['team_context']
     assert {'operational workload','work visibility','leadership communication'} <= set(team['hypothesis_topics'])
     assert 'Question-generation context only' in team['scope']
-    assert 'three distinct relevant hypothesis_topics' in context['question_focus']
+    assert 'do not force three mechanisms' in context['question_focus']
+    assert len(context['question_examples']['examples'])==2
+    assert all(example['scenario'].startswith('Illustrative:') for example in context['question_examples']['examples'])
     assert 'Plausible mechanisms and team_context belong ONLY' in module.SYSTEM
+
+
+@pytest.mark.parametrize('kind', ['Score Difference','Unique Relationship','Connected Weakness','Connected Strength'])
+def test_few_shot_examples_are_type_specific_illustrations(kind,flow):
+    _,_,_,service,_,_=flow
+    item={'id':'illustration-only','type':kind,'team_id':'WH-O01-T01','team_name':'Nursing',
+          'year':2026,'questions':['Q04'],
+          'scores':{'Q04':{'team_mean':3.0,'benchmark_mean':3.5,'gap':-.5,'team_n':100,'benchmark_n':2000}},
+          'edges':[]}
+    context,_=service.context(item,'',task='details')
+    examples=context['question_examples']['examples']
+    assert len(examples)==2
+    assert all(example['scenario'].startswith('Illustrative:') for example in examples)
+    assert all(len(example['questions'])==3 for example in examples)
+    assert all(question.endswith('?') for example in examples for question in example['questions'])
+    assert all('you' in question.lower() or 'your' in question.lower() for example in examples for question in example['questions'])
+    assert 'never findings or facts' in context['question_examples']['scope']
+    if kind=='Score Difference':
+        assert all('relationship detection is supplied' in example['scenario'] for example in examples)
+    assert context['analytical_facts']['team_id']=='WH-O01-T01'
+
+
+def test_examples_reach_gpt54_request_without_affecting_score_notes(flow):
+    c,q,_,_,calls,_=flow
+    assert generate(c,q).status_code==200
+    sent=json.loads(calls[-1]['input'].split('\nReturn ',1)[0])
+    assert sent['question_examples']['examples']==module.QUESTION_EXAMPLES['Score Difference']
+    assert calls[-1]['model']=='gpt-5.4'
+    assert calls[-1]['max_output_tokens']==5000
+    assert 'question_examples' in calls[-1]['instructions']
+    notes=c.post('/api/ai/score-notes',params={'team_id':q['team_id'],'year':q['year'],'questions':'Q00'},json={})
+    assert notes.status_code==200
+    notes_sent=json.loads(calls[-1]['input'].split('\nReturn ',1)[0])
+    assert 'question_examples' not in notes_sent
+    assert calls[-1]['instructions']==module.NOTES_SYSTEM
+    assert calls[-1]['max_output_tokens']==4000
 
 
 def test_refutable_team_hypotheses_pass_existing_safety_guards():

@@ -2,6 +2,8 @@
 import {useLayoutEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import {format} from './presentation';
 import type {EngagementReport} from './Report';
+import {TeamReportPages} from './TeamReportPages';
+import {OrganizationReportPages} from './OrganizationReportPages';
 
 type Section=EngagementReport['sections'][number];
 type Block={id:string;node:ReactNode};
@@ -83,7 +85,7 @@ function pack(items:Block[],heights:Map<string,number>,capacity:number){
  }
  return pages;
 }
-export function ReportPages({report,limit,onLayout}:{report:EngagementReport;limit:number;onLayout:(state:ReportLayout)=>void}){
+function LegacyReportPages({report,limit,onLayout}:{report:EngagementReport;limit:number;onLayout:(state:ReportLayout)=>void}){
  const content=useMemo(()=>blocks(report),[report]);
  const measure=useRef<HTMLDivElement>(null);const [layout,setLayout]=useState<{pages:Block[][];omitted:number}|null>(null);const [fits,setFits]=useState(true);
  useLayoutEffect(()=>{
@@ -113,4 +115,8 @@ export function ReportPages({report,limit,onLayout}:{report:EngagementReport;lim
   {!layout&&fits&&<p role="status" className="report-controls">Preparing page-limited layout…</p>}
   {layout&&<><p className="report-controls report-pagination-status" role="status">Print preview: {layout.pages.length} of {limit} maximum pages. Key findings from every selected category are included. Full evidence is available below.</p><div className="report-pages">{layout.pages.map((page,i)=><section className="report-page" key={i} aria-label={`Report page ${i+1} of ${layout.pages.length}`}>{header}<div className="report-page-body">{page.map(b=><div className="report-page-item" key={b.id}>{b.node}</div>)}</div><div className="report-page-footer">{footer}<span>Page {i+1} of {layout.pages.length}</span></div></section>)}</div></>}
  </>;
+}
+
+export function ReportPages(props:{report:EngagementReport;limit:number;onLayout:(state:ReportLayout)=>void}){
+ return props.report.document?<TeamReportPages report={props.report} onLayout={props.onLayout}/>:props.report.scope.organization_wide?<OrganizationReportPages report={props.report} onLayout={props.onLayout}/>:<LegacyReportPages {...props}/>;
 }

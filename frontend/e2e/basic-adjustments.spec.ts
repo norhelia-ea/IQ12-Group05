@@ -29,7 +29,9 @@ test("Home defaults to V2 detection involvement and keeps the score heatmap avai
   const header=page.locator(".results-header");
   const titleBox=await header.getByRole("heading",{name:"Your results"}).boundingBox();
   const tabsBox=await header.getByRole("tablist",{name:"Your results view"}).boundingBox();
-  expect(titleBox && tabsBox && tabsBox.x>titleBox.x && tabsBox.y<titleBox.y+titleBox.height+8).toBeTruthy();
+  const headerBox=await header.boundingBox();
+  expect(titleBox && tabsBox && headerBox && tabsBox.x>titleBox.x &&
+    tabsBox.y>=headerBox.y && tabsBox.y+tabsBox.height<=headerBox.y+headerBox.height+1).toBeTruthy();
   const heatmap=page.getByRole("region",{name:"Scrollable detection involvement counts"});
   await expect(page.getByRole("heading",{name:"Question Detection Involvement Across Teams"})).toBeVisible();
   await expect(heatmap.getByRole("row",{name:/^Nursing /}).locator("td")).toHaveText(expected);
@@ -84,9 +86,9 @@ test("question counts, hierarchy backgrounds, two-decimal networks, notes privac
       .toHaveText(String(relationships.filter(i=>i.questions.includes(q)).length));
   }
   await expect(page.getByLabel("Related progress items")).toHaveCount(0);
-  await expect(page.getByLabel("Understand this detection")).toHaveAttribute("placeholder","Ask about this finding, or let IQ12 know any information you already have to help improve generated notes and questions.");
+  await expect(page.getByRole("textbox",{name:"Team feedback notes"})).toHaveAttribute("placeholder","What did you learn from your team? Type in feedback to help improve generated responses");
   await expect(page.locator("#feedback-privacy")).toHaveText("Keep notes free of employee names and sensitive information.");
-  await expect(page.getByLabel("Message IQ12")).toHaveAttribute("placeholder","What did you learn from your team? Type in feedback to help improve generated responses.");
+  await expect(page.getByLabel("Message IQ12")).toHaveAttribute("placeholder","Ask IQ12 about this detection…");
   await page.getByRole("button",{name:/^Q03:/}).click();
   const rgb=await page.evaluate(hex=>{const el=document.createElement("span");el.style.color=hex;document.body.append(el);const v=getComputedStyle(el).color;el.remove();return v;},hierarchyPalette("Individual Contribution").fill);
   await expect(page.locator(".question-tag")).toHaveCSS("background-color",rgb);

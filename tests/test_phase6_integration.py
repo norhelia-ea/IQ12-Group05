@@ -115,7 +115,7 @@ def test_detail_prompt_distinguishes_methodology_and_question_intent(flow):
     instructions=calls[0]['instructions']
     assert 'does NOT require a stronger' in instructions
     assert 'Score Analysis: descriptive' in instructions
-    assert 'All three\nquestions must test different plausible workplace mechanisms' in instructions and 'NOT inherently good/bad' in instructions
+    assert 'question draws out a different kind of employee information' in instructions and 'NOT inherently good/bad' in instructions
     assert 'Do not force every question to mention\nevery item' in instructions
     context=json.loads(calls[0]['input'].split('\nReturn ')[0])
     assert context['team_name']=='Nursing'
