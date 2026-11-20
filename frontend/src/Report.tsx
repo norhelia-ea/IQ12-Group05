@@ -1,7 +1,7 @@
 import {useEffect,useId,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {Download,FileText,LoaderCircle,Printer,X} from 'lucide-react';
-import {api,params} from './api';
+import {api,params,APIError} from './api';
 import {Sources} from './components';
 import {ReportPages,type ReportLayout} from './ReportPages';
 import {format,technicalFormat} from './presentation';
@@ -15,6 +15,8 @@ const categories=[
  ['questions',"Detection Relationships’ Key Suggested Questions"],
  ['feedback',"Detected Relationships’ Key Notes/Feedback"],
 ] as const;
+const REPORT_WAIT_MS=120_000;
+const REPORT_TRANSIENT_ATTEMPTS=3;
 type Category=typeof categories[number][0];
 type Audience='myself'|'senior_leadership'|'employees';
 type QuestionScore={question:string;wording:string;mean:number;benchmark_mean:number;gap:number;change_from_previous:number|null};
@@ -93,21 +95,40 @@ export function ReportDocument({report,pageLimit=report.target_pages,onLayout=ig
 
 export function ReportLauncher({team,teamName,year}:{team:string;teamName:string;year:number}){
  const [open,setOpen]=useState(false),[pages,setPages]=useState(2),[audience,setAudience]=useState<Audience>('myself');
- const [busy,setBusy]=useState(false),[wordBusy,setWordBusy]=useState(false),[error,setError]=useState(''),[report,setReport]=useState<EngagementReport|null>(null);
+ const [busy,setBusy]=useState(false),[wordBusy,setWordBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[waiting,setWaiting]=useState(false),[report,setReport]=useState<EngagementReport|null>(null);
  const [layout,setLayout]=useState<ReportLayout>({ready:false,fits:false,pages:0,limit:2,omitted:0});
  const dialog=useRef<HTMLDialogElement>(null),trigger=useRef<HTMLButtonElement>(null),request=useRef(0);
  const heading=useId();
  useEffect(()=>()=>{request.current++;},[]);
- useEffect(()=>{request.current++;setReport(null);setError('');},[team,year]);
+ useEffect(()=>{request.current++;setReport(null);setError('');setNotice('');setWaiting(false);},[team,year]);
  useEffect(()=>{if(open){dialog.current?.showModal();return()=>{dialog.current?.close();trigger.current?.focus();};}},[open]);
- function close(){request.current++;setOpen(false);setBusy(false);}
+ function close(){request.current++;setOpen(false);setBusy(false);setWaiting(false);}
  async function generate(){
   if(!Number.isInteger(pages)||pages<1||pages>10){setError('Choose 1–10 pages.');return;}
-  const id=++request.current;setBusy(true);setError('');
-  try{const result=await api<EngagementReport>('/ai/report?'+params(team,year),{pages,audience,content:categories.map(([key])=>key),layout:'analyst'});
-   if(request.current===id){if(result.scope.team_id!==team||result.scope.year!==year)throw new Error('The report scope did not match the selected filters.');setReport(result);}
+  const id=++request.current;setBusy(true);setError('');setNotice('');setWaiting(false);
+  const deadline=performance.now()+REPORT_WAIT_MS;
+  let transientAttempts=0;
+  try{
+   while(request.current===id){
+    try{
+     const result=await api<EngagementReport>('/ai/report?'+params(team,year),{pages,audience,content:categories.map(([key])=>key),layout:'analyst'});
+     if(request.current===id){if(result.scope.team_id!==team||result.scope.year!==year)throw new Error('The report scope did not match the selected filters.');setReport(result);setWaiting(false);}
+     return;
+    }catch(e){
+     const retryable=e instanceof APIError&&(e.code==='ai_busy'||e.code==='ai_transient');
+     if(!retryable)throw e;
+     if(e.code==='ai_transient')transientAttempts++;
+     const delay=e.retryAfter*1000;
+     if(transientAttempts>=REPORT_TRANSIENT_ATTEMPTS||performance.now()+delay>=deadline){
+      if(request.current===id)setNotice('The report could not finish after waiting for GWU. Please try Generate report again.');
+      return;
+     }
+     if(request.current===id)setWaiting(true);
+     await new Promise<void>(resolve=>setTimeout(resolve,delay));
+    }
+   }
   }catch(e){if(request.current===id)setError((e as Error).message);}
-  finally{if(request.current===id)setBusy(false);}
+  finally{if(request.current===id){setBusy(false);setWaiting(false);}}
  }
  async function downloadWord(){
   if(!report?.report_id)return;
@@ -136,7 +157,7 @@ export function ReportLauncher({team,teamName,year}:{team:string;teamName:string
     <div className="report-option-row"><label>Number of Pages<input type="number" min={1} max={10} step={1} required value={Number.isNaN(pages)?'':pages} onChange={e=>{setPages(e.target.value===''?NaN:Number(e.target.value));setReport(null);}}/></label><label>Intended Audience<select value={audience} onChange={e=>{setAudience(e.target.value as Audience);setReport(null);}}><option value="myself">Myself</option><option value="senior_leadership">Senior Leadership</option><option value="employees">Employees I Manage</option></select></label></div>
     <p className="report-caption">The report follows a fixed professional structure and prioritizes supported findings for the requested length.</p>
     <div className="report-actions"><button type="submit" className="primary-button" disabled={busy}>{busy?<><LoaderCircle size={16} className="spin"/>Generating report…</>:'Generate report'}</button>{report&&<button type="button" className="secondary-button" onClick={print} disabled={busy||!layout.ready||!layout.fits}><Printer size={16}/>Print / Save PDF</button>}{report?.report_id&&<button type="button" className="secondary-button" onClick={downloadWord} disabled={busy||wordBusy}><Download size={16}/>{wordBusy?'Preparing Word…':'Download Word (.docx)'}</button>}</div>
-   </form>{busy&&<p role="status">Generating a report for {teamName}, {year}. This may take a moment.</p>}{error&&<div className="ai-error" role="alert">{error}{report&&' Your previous report is still shown below.'}</div>}</div>
+   </form>{busy&&<p role="status">{waiting?'Waiting briefly for GWU to continue your report…':`Generating a report for ${teamName}, ${year}. This may take a moment.`}</p>}{notice&&<div className="report-notice" role="status">{notice}{report&&' Your previous report is still shown below.'}</div>}{error&&<div className="ai-error" role="alert">{error}{report&&' Your previous report is still shown below.'}</div>}</div>
    {report&&<ReportDocument report={report} pageLimit={Number.isInteger(pages)&&pages>=1&&pages<=10?pages:report.target_pages} onLayout={setLayout}/>}
   </section>
  </dialog>,document.body)}</>;

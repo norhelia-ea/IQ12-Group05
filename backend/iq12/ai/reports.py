@@ -6,8 +6,9 @@ from threading import Lock
 import hashlib
 import json
 import re
+from openai import APIConnectionError, APITimeoutError
 from pydantic import BaseModel, ConfigDict, Field
-from .client import AIUnavailable, azure_client, protect_text, safe_error
+from .client import AIUnavailable, AIBusy, AITransient, azure_client, protect_text, safe_error
 from .model import GENERATION_MODEL
 from .rag import Retriever
 from .service import PASSAGE_ID, chat_presentation, policy_prompt
@@ -19,6 +20,14 @@ from ..report_design import narrative_input, build_team_document
 VERSION='engagement-report-4'
 TEAM_VERSION='team-analyst-report-1'
 AUDIENCES={'myself':'Myself','senior_leadership':'Senior Leadership','employees':'Employees I Manage'}
+
+def report_failure(exc):
+    """Classify only recoverable transport/rate-limit failures for bounded UI waiting."""
+    if getattr(exc,'status_code',None)==429:
+        return AITransient('GWU is temporarily busy. The report will continue shortly.',8)
+    if isinstance(exc,(APIConnectionError,APITimeoutError)):
+        return AITransient('The GWU connection was interrupted. The report will continue shortly.',3)
+    return AIUnavailable(safe_error(exc))
 
 class ReportSection(BaseModel):
     model_config=ConfigDict(extra='forbid')
@@ -253,7 +262,7 @@ class ReportService:
         cached=self.cache.get(key)
         if cached is not None:return {**cached,'cached':True}
         if not self.lock.acquire(blocking=False):
-            raise AIUnavailable('Another report is being generated. Wait for it to finish before trying again.')
+            raise AIBusy('Another report is being generated. Waiting for it to finish.')
         try:
             if key in self.cache:return {**self.cache[key],'cached':True}
             themes=' '.join(e['label'] for e in context['evidence'][:20])
@@ -338,7 +347,7 @@ class ReportService:
             while len(self.cache)>8:self.cache.popitem(last=False)
             return result
         except AIUnavailable:raise
-        except Exception as exc:raise AIUnavailable(safe_error(exc)) from None
+        except Exception as exc:raise report_failure(exc) from None
         finally:self.lock.release()
 
     def _generate_team(self,context,figures):
@@ -347,7 +356,7 @@ class ReportService:
         key=hashlib.sha256((encoded+self.retriever.fingerprint+TEAM_VERSION+GENERATION_MODEL).encode()).hexdigest()
         if key in self.cache:return {**self.cache[key],'cached':True}
         if not self.lock.acquire(blocking=False):
-            raise AIUnavailable('Another report is being generated. Wait for it to finish before trying again.')
+            raise AIBusy('Another report is being generated. Waiting for it to finish.')
         try:
             if key in self.cache:return {**self.cache[key],'cached':True}
             seed=narrative_input(context,figures)
@@ -361,7 +370,7 @@ class ReportService:
                 response=provider.responses.create(model=GENERATION_MODEL,instructions=TEAM_INSTRUCTIONS,
                     input=json.dumps({'team_report_evidence':seed,'research_passages':sources},separators=(',',':')),
                     text={'format':{'type':'json_schema','name':'iq12_team_report','schema':schema,'strict':True}},
-                    reasoning={'effort':'medium'},max_output_tokens=min(10000,2200+context['target_pages']*650))
+                    reasoning={'effort':'medium'},max_output_tokens=min(12000,3800+context['target_pages']*700))
             finally:provider.close()
             if response.status!='completed' or not response.output_text.strip():
                 raise AIUnavailable('The report response was incomplete. No automatic retry was made.')
@@ -371,6 +380,7 @@ class ReportService:
             if not seed['saved_feedback_for_summary'] and prose['feedback_summary']:
                 raise AIUnavailable('The report described notes that are not available. No automatic retry was made.')
             banned=r'\b(?:notably|crucially|leverage|delve|plays a key role|a testament to|in conclusion|why it matters|key takeaway)\b'
+            supported_years={str(row['year']) for row in figures['descriptive']['history']}
             text_values=[*prose['summary'],prose['trend'],prose['item_change'],*prose['questions'],*prose['feedback_summary']]
             for item in [*prose['findings'],*prose['themes']]:text_values.extend(item.values())
             for item in prose['actions']:text_values.extend(item.values())
@@ -378,7 +388,7 @@ class ReportService:
                 if not value.strip() or re.search(banned,value,re.I) or re.search(r'\b(?:causes|caused|drives|drove|leads to|led to|results in|resulted in)\b',value,re.I):
                     raise AIUnavailable('The report prose did not meet the required writing standard. No automatic retry was made.')
                 digits=re.findall(r'(?<![A-Za-z])\d+(?:[.,]\d+)?',re.sub(r'Q(?:0[0-9]|1[0-2])','',value))
-                if any(n!=str(context['scope']['year']) for n in digits):
+                if any(n not in supported_years for n in digits):
                     raise AIUnavailable('The report included an unverified numerical claim. No automatic retry was made.')
                 validate_report_meaning(value)
                 validate_evidence_language({'what_it_means':value,'why_it_matters':'','potential_impact':''})
@@ -397,7 +407,7 @@ class ReportService:
             while len(self.cache)>8:self.cache.popitem(last=False)
             return result
         except AIUnavailable:raise
-        except Exception as exc:raise AIUnavailable(safe_error(exc)) from None
+        except Exception as exc:raise report_failure(exc) from None
         finally:self.lock.release()
 
     def cached_document(self,report_id,team_id,year):

@@ -8,6 +8,13 @@ class AIUnavailable(Exception):
 class AIBusy(AIUnavailable):
     """Local generation slot unavailable; no provider request has started."""
 
+class AITransient(AIUnavailable):
+    """A report provider connection or rate limit may recover after a short wait."""
+
+    def __init__(self, message, retry_after=3):
+        super().__init__(message)
+        self.retry_after = retry_after
+
 
 def azure_client():
     if os.environ.get("IQ12_DISABLE_LIVE_AI")=="1":

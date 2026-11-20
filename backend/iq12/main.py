@@ -11,7 +11,7 @@ from .config import ROOT, RAG_DIR, allowed_origins, secure_cookies, SESSION_COOK
 from .data import DataRepository
 from .storage import Store
 from .schemas import SessionInput, StatusInput, FeedbackInput, NoteInput, GrantInput, AIInput, ChatInput, ReportInput, ReportDownloadInput
-from .ai.client import AIUnavailable, AIBusy, protect_text
+from .ai.client import AIUnavailable, AIBusy, AITransient, protect_text
 from .ai.rag import source_records
 from .ai.service import AIService, facts_for
 from .ai.daily_tip import DailyTips
@@ -49,6 +49,11 @@ async def ai_busy(request, exc):
     # retain the existing manual-retry path and are never auto-retried.
     return JSONResponse({"detail":str(exc),"code":"ai_busy"},status_code=409,
                         headers={"Retry-After":"2"})
+
+@app.exception_handler(AITransient)
+async def ai_transient(request, exc):
+    return JSONResponse({"detail":str(exc),"code":"ai_transient"},status_code=503,
+                        headers={"Retry-After":str(exc.retry_after)})
 
 @app.exception_handler(AIUnavailable)
 async def ai_error(request, exc):

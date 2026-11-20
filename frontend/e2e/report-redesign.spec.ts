@@ -31,3 +31,42 @@ test('fixed analyst report renders, inherits filters, and offers editable Word d
  expect((await downloadPromise).suggestedFilename()).toBe('Nursing_Team_Engagement_Report_2026.docx');
  await expect(dialog.getByRole('button',{name:'Print / Save PDF'})).toBeEnabled();
 });
+
+test('temporary GWU interruption keeps report loading without a red error',async({page})=>{
+ await cachedDetectionFixture(page);
+ let attempts=0;
+ await page.route(/\/api\/ai\/report\?/,async route=>{
+  attempts++;
+  if(attempts===1){
+   await route.fulfill({status:503,headers:{'Retry-After':'2'},json:{code:'ai_transient',detail:'The GWU connection was interrupted.'}});
+   return;
+  }
+  const scope=new URL(route.request().url()).searchParams;
+  const team=scope.get('team_id')!,year=Number(scope.get('year'));
+  await route.fulfill({json:{title:'Nursing Team Engagement Report',scope:{team_id:team,team_name:'Nursing',year,organization_wide:false},
+   audience:'myself',audience_label:'Myself',target_pages:2,generated_at:'2026-11-19T00:00:00-05:00',cached:false,
+   report_id:'b'.repeat(64),selected_content:[],sections:[],figures:{},availability:{},limitations:[],
+   document:{scope:{team_name:'Nursing',year},audience:'myself',pages:2,respondents:220,
+    sections:[{kind:'summary',number:1,title:'Summary',paragraphs:['The report is ready.']}],
+    closing:'Team-level results only.',charts:{gap:'',trend:''}}}});
+ });
+ await page.goto('/');await page.getByRole('button',{name:'Report',exact:true}).click();
+ const dialog=page.getByRole('dialog');await dialog.getByRole('button',{name:'Generate report'}).click();
+ await expect(dialog.getByText('Waiting briefly for GWU to continue your report…')).toBeVisible();
+ await expect(dialog.locator('.ai-error')).toHaveCount(0);
+ await expect(dialog.getByRole('heading',{name:'1   Summary'})).toBeVisible();
+ expect(attempts).toBe(2);
+});
+
+test('a real report validation failure stops without an automatic retry',async({page})=>{
+ await cachedDetectionFixture(page);
+ let attempts=0;
+ await page.route(/\/api\/ai\/report\?/,async route=>{
+  attempts++;
+  await route.fulfill({status:503,json:{detail:'The report did not match the verified finding structure. No automatic retry was made.'}});
+ });
+ await page.goto('/');await page.getByRole('button',{name:'Report',exact:true}).click();
+ const dialog=page.getByRole('dialog');await dialog.getByRole('button',{name:'Generate report'}).click();
+ await expect(dialog.locator('.ai-error')).toContainText('verified finding structure');
+ expect(attempts).toBe(1);
+});

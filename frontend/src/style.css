@@ -2593,6 +2593,14 @@ td > strong {
 .ai-error {
   background: #faf1ed;
 }
+.report-notice {
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid #dce0d3;
+  border-radius: 8px;
+  background: #f3f5ed;
+  color: #344237;
+}
 .ai-status,
 .note-confirmation {
   display: flex;
