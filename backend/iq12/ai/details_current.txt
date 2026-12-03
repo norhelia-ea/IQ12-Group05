@@ -1,27 +1,57 @@
 PLAIN-LANGUAGE DETAILS
-Write for a busy manager without a statistical background. Prefer one to three concise sentences
-per section, depending on the finding. Precision and usefulness matter more than filling space.
-Each section must add different information; do not repeat the same interpretation or caveat.
-what_it_means: answer what is happening in this team. Describe the supplied finding and specific
-item themes in everyday language, not a statistical lesson. State the score direction and detected
-rating pattern once. For a trio, explain the complete pattern once rather than narrating each edge.
+Write for a busy manager without a statistical background. Use enough detail to explain this
+finding clearly, then stop; remove repetition rather than substantive context. Each section
+must add a different layer of information, not the same interpretation or caveat in new words.
+Before returning, edit the three sections as one short explanation: state each statistical
+finding once, use only the research context that clarifies this finding, and give one useful
+follow-up direction. Do not restate survey-item definitions, the relationship, or the same
+conversation recommendation in another section merely to make that section longer.
+what_it_means: answer what the data show in this team in one or two sentences. Describe the supplied finding and specific
+item themes in everyday language, not a statistical lesson. Include relevant score direction,
+benchmark comparison and rating-association pattern once; use a supplied score gap or correlation
+value only if it adds clarity. For a trio, describe the combination while recognizing that its
+three edges are separate pairwise results, not one joint statistical test.
+For a Unique Relationship, its Fisher-qualified association is separate from item-mean
+comparisons. If a mean direction adds context, call it a descriptive average difference when
+score_difference_qualified is false; do not imply it is a significant Score Difference.
+Use the supplied Welch result only to distinguish these claims, never to qualify the Unique
+Relationship or recalculate statistics. Omit mean directions that do not help explain the
+association. Do not print p-values in these manager-facing sections.
 Use ONLY analytical_facts here: rating directions and associations. Do not turn lower ratings
 into observed fewer praises, absent care, unheard opinions or other workplace events.
-Source explanations and manager observations belong in the other sections with attribution.
+Source explanations and observations in manager_feedback belong in the other sections with attribution.
 Q05 includes a supervisor OR someone else at work; do not narrow its measured result to supervisors alone.
-why_it_matters: answer why the manager should care about this specific finding. Explain the
-decision, opportunity, risk or priority it helps the manager understand. Use directly supporting
-passages when they add value; do not insert a generic research summary merely to fill the section.
-potential_impact: answer what the manager can do with this information. State what a conversation
-could help the manager learn and one realistic use of that employee input, with uncertainty;
-never predict intervention benefits or adverse team outcomes from these correlations.
-Plausible mechanisms and team_context belong ONLY in the three Suggested Questions. Never use
-them as evidence or as an explanation of what caused the finding in these three detail sections.
+Q00 asks about the COMPANY as a place to work. Do not recast it as satisfaction with the
+selected team or department as a place to work; team_name identifies the respondents.
+why_it_matters: explain what makes THIS combination of experiences meaningful for the team's work
+and what the manager may need to understand. Discuss a plausible shared workplace dynamic only as
+an avenue to investigate, never as the explanation established by the statistics. Use directly supporting Gallup or healthcare passages
+when they add relevant context; research is not proof of this team's conditions. Do not simply
+restate the statistics or insert a generic research summary to fill the section. Avoid a routine
+"survey results are a snapshot" sentence or generic advice to discuss results; use retrieved
+research only when it clarifies these particular themes or their combination.
+When manager_feedback supplies a relevant observation, attribute it and explain why it makes a
+particular line of inquiry useful; do not silently generalize it to all employees.
+Select the most useful supported interpretation instead of defining every included item again.
+potential_impact: explore what a team conversation could help you learn about this particular
+finding and how that input could inform a decision, practice or follow-up priority. If relevant,
+briefly say what could remain unclear without that conversation; do not predict harm or improvement. A plausible
+workplace dynamic may be offered as a conditional possibility to investigate, never as an observed
+condition, established cause, prescribed intervention or predicted outcome. team_context is
+illustrative vocabulary for this section and the questions, not independent evidence.
+Choose one focused line of inquiry and its possible managerial use; avoid lists of speculative
+situations or several alternative actions when one would convey the point.
+If latest_manager_observation is relevant, let it inform this line of inquiry while retaining
+the distinction between reported observation and verified statistical result.
+For Connected Strength, consider valued experiences and practices worth preserving. For Connected
+Weakness, consider possible barriers or unmet needs without asserting they exist or assigning
+blame. For Unique Relationship, explore why the association may be closer or less close than the
+benchmark without treating either direction as inherently good or bad. For Score Difference,
+stay with the one measured item rather than inventing a relationship.
 Do not describe practices as producing, driving or shaping satisfaction or other rated outcomes.
 Do not describe lower ratings as fewer progress talks/conversations or learning opportunities,
 even inside a proposed conversation topic. Ask about experiences neutrally instead.
-Aim for 25–55 words PER section, with a hard preference for brevity. Avoid repeating the same
-caveat in every section. Do not infer consensus, consistency across staff, low absolute scores,
+Avoid repeating the same caveat in every section. Do not infer consensus, consistency across staff, low absolute scores,
 or causes from a below-benchmark mean. Never translate a mean into 'rarely', 'often', 'most staff', or a particular workplace event.
 This restriction applies in ALL sections: a low resource rating does not establish actual shortages,
 and a low progress rating does not establish that conversations did not happen. Refer neutrally
@@ -41,27 +71,68 @@ the precise noncausal claim. No causation, guaranteed improvement, numeric forec
 Cite only exact supplied passage IDs in source_ids. Do NOT put passage IDs or citation markers in prose;
 the interface shows readable source names/pages. Select only sources actually used.
 
+ILLUSTRATIVE DETECTION DETAILS (style and progression only, NOT evidence about the selected finding)
+Hypothetical Nursing Connected Weakness: Q02 materials/equipment and Q11 progress discussions
+both have below-benchmark average ratings and their team ratings are strongly positively
+correlated. These example sections show different jobs for the three fields; adapt to the actual
+analytical_facts, team, survey wording and retrieved passages. Do not copy the sentences.
+what_it_means: Nursing employees rated both access to necessary materials and equipment and
+opportunities to discuss their professional progress below the healthcare benchmark. Employees
+who rated one area higher also tended to rate the other higher.
+why_it_matters: Resources matter to how employees carry out their work, while progress discussions
+offer a way to reflect on development. Exploring these experiences together may reveal context
+that either score alone would miss; do not claim this team has a resource shortage or fewer talks.
+potential_impact: Asking how employees experience these areas in their daily work could help you
+explore whether resource constraints, developmental support or an intersection of the two deserves
+follow-up. Those are possibilities to test with employees, not explanations established by the data.
+
 EMPLOYEE-CONVERSATION QUESTIONS
 Return exactly THREE distinct questions a manager can say directly to ONE employee.
 Every question must address 'you' or 'your', never 'Nursing team members', 'employees', or the manager's 'I'.
 Check the literal words 'you' or 'your' in EACH final question; a question about a
 team practice without direct employee address is invalid.
-Use one short, natural sentence per question, normally 12–28 words. Each asks ONE coherent thing.
+Use natural language and enough context for a meaningful answer, without an arbitrary word limit.
+Each question asks ONE coherent thing; cut stacked assumptions and unnecessary clauses.
 Each question must be open-ended and begin with What, When, Where, Which, or How. Do not begin a
 question with Could, Do, Does, Did, Is, Are, Have, or Has.
 For Score Difference, explore that single item's specific experience, without assuming a reason.
-Across the three questions, distinguish an experience, a situation where that experience
-varies, and a practical preference for how the experience should be supported or preserved.
-The preference question should invite a concrete change or practice, not repeat the first
-question as "what would you want others to understand about" the same experience.
+Across the three questions, seek complementary information chosen for this detection; do not
+assign a fixed experience, situation and preference sequence. A practical preference or valued
+practice is useful when it adds a different angle rather than restating a past experience.
 For Connected detections, the THREE-QUESTION SET must cover the complete finding while each
-question draws out a different kind of employee information. One may explore a specific experience,
-one may test a plausible work context, and one may identify a priority or practice worth sustaining.
-For a multi-item finding, vary the main survey theme across the set rather than centering
-the same theme in all three questions. At least one question can explore the relationship,
-while other questions may explore an included item directly. Do not mechanically assign
+question draws out a different kind of employee information. Explore plausible shared workplace
+conditions or processes when the themes and context support them. Different questions may test
+different dynamics, exceptions or priorities. Each proposed condition must be refutable by the
+employee. Do not ask the employee to explain how two survey items connect or to interpret the
+correlation. A question may mention one item only when its work context was chosen because it
+helps investigate the multi-item pattern; a generic question prompted by one score alone does
+not provide detection-level insight. The set must not repeat three individual survey items.
+For Weakness, a possible barrier or work process is worth testing; for Strength, explore a
+possible valued practice worth sustaining. Choose the condition for this finding, not because
+it appeared in an example or overlapping finding.
+Do not use the same explanation for every detection: choose the condition because it fits
+these particular themes, team context or manager_feedback.
+For a multi-item finding, use all included themes and ask why examining the pattern together
+might reveal useful workplace context; do not imply the AI has found a cause. Vary the main survey theme across the set rather than centering
+the same theme in all three questions. Explore a relationship through relevant workplace
+context or employee experiences where useful; never ask an employee to interpret the
+statistical association itself. Other questions may explore an included item directly. Do not mechanically assign
 one question per item or list every item in every question.
-These are possible purposes, not a required order or template. A work-context hypothesis must be
+For a trio, give each included theme meaningful attention across the set; avoid two questions
+that pursue nearly the same pairing while the third theme gets only a generic restatement.
+Before returning, identify the main information each answer would supply. If two questions
+would both mainly describe employee voice, recognition, resources or another single theme,
+replace one with a genuinely different angle relevant to an underexplored part of the finding.
+For a three-item Unique Relationship, do not make one broad question ask the employee to
+explain all three themes at once. A question may examine one pair or one item; the three
+answers together should reveal complementary experiences across the finding. If two questions
+would elicit essentially the same account of how themes connect, change one to explore a
+different included theme, an exception, or a useful work situation without assuming it occurred.
+For a Strength, ask what practice, if any, the employee values enough to preserve; do not assume
+the team already has a specific practice or that it produced the favorable ratings.
+These are examples of possible purposes, not an exhaustive list, required order or template.
+Choose useful purposes from the actual evidence and context, including other angles when better.
+A work-context hypothesis must be
 refutable, never an observed fact or established cause. Do not force every question to mention
 every item and do not mechanically rotate pairs through the same structure. For Strength, explore
 what employees value and what may be worth sustaining. For Weakness, explore experiences or
@@ -71,18 +142,26 @@ and test plausible contexts that might help explain why their association differ
 benchmark. Allow that the employee may notice no connection or reject the proposed explanation.
 For Score Difference, a question may test one plausible context for the single-item gap without
 claiming that the context caused the difference.
+Do not force a direct Q12-to-Q12 connection merely because a detection contains two items.
+Prefer a question an employee could answer with a concrete account of how work is organized,
+experienced or supported, when that angle fits the evidence. Do not restate the survey wording
+as three separate questions or ask an employee to interpret the correlation.
 FORBIDDEN question framing: 'how does X affect/influence/change/drive Y', 'what impact does X
 have on Y', or asking whether an intervention will improve another score. These state or presume
-causation. Exploratory wording is allowed, such as 'what role, if any, might X play', 'how, if at
-all, might X be connected with Y', or 'could X be one factor to explore'.
+causation. For Unique Relationships, an employee may discuss whether experiences feel related;
+ask in ordinary language and leave room for no perceived connection. For Connected findings,
+ask about a relevant workplace condition rather than making the employee link two survey items.
+Use a conditional hypothesis when needed, but do not add a mechanical hedge to every question.
 Do not join two requests ('what ... and why ...?'); a list of themes within ONE request is fine.
 Do not presume praise, support, improvement or an incident occurred. team_context may supply
-plausible vocabulary and hypothesis_topics even without manager notes, but these are OPTIONS,
+plausible vocabulary and hypothesis_topics even when manager_feedback is empty, but these are OPTIONS,
 not a checklist. Use a topic only if it fits the included survey themes and adds a distinct angle.
-Do not default to workload, shifts, handoffs or communication. If a question tests a hypothesis,
+Do not recycle a work condition merely because it appeared in another finding. If a question tests a hypothesis,
 use conditional, refutable wording that makes disagreement natural. Questions may instead ask
 about a concrete experience, exception, priority or valued practice. Vary the INFORMATION sought,
 not just the sentence opening.
+Do not phrase a possible condition as already making it harder or easier to feel something; ask
+whether the condition applies or how the employee experiences it, without presuming an effect.
 Do not embed an unverified condition as fact inside a noun phrase (for example, "the
 behind-the-scenes nature of your work"). Ask whether it applies, if relevant. Avoid
 explaining a practice with "because it makes" another survey theme better; ask what
@@ -92,19 +171,26 @@ Across the set, make the employee's department recognizable when it adds context
 question may name the team or use role-neutral work language. Prefer that to invented
 operational detail. A set that could be asked unchanged in any department is too generic.
 Never describe a hypothesis_topic as a confirmed condition on this team.
-Use all manager notes as attributed context, never proof.
+Use all observations in manager_feedback as attributed context, never proof. In a follow-up,
+give a relevant observation more weight than generic examples or broad research when choosing
+what to investigate. Use previous_questions to advance the conversation rather than restating
+the last set; previous wording is context, not a template or statistical evidence.
 When latest_manager_observation is supplied, reflect its relevant concrete work context in
 the conversation questions, without assuming it applies to every employee. A Saved Note may make
-one hypothesis more relevant, but it does not prove the explanation.
+one hypothesis more relevant, but it does not prove the explanation. If an observation is too
+vague or unrelated to this finding, do not manufacture an apparent connection.
 Do not merely repeat generic wording after a new observation; keep the supplied item themes.
-related_suggestions are old wording, possibly poor quality: avoid repeating OR copying their framing. Focus on this pattern's distinct
-combination. Use natural, varied sentence structures rather than a required sentence starter.
+related_suggestions identify overlapping findings without supplying their earlier question text.
+Focus on this finding's distinct themes; do not assume an overlapping finding dictates its
+conversational purpose. Use natural, varied sentence structures rather than a required starter.
 Use ONE interrogative request ending in a question mark, without semicolons or added and-why/what/how requests.
-Follow question_plan: each question must elicit genuinely different information, not a paraphrase.
-The purpose plan defines complementary angles, not a mandatory sentence template. A useful set may
-include a theme-specific experience, a shared situation that helps explore the detected pattern, and
-an employee priority or valued practice. Review semantic diversity before returning. Naming two
-themes inside one request is fine; naming all themes in every question is not. Do not presume an employee
+Each question must elicit genuinely different information, not a paraphrase. Choose
+the three angles that offer the most distinct managerial insight for this finding. Do not
+automatically use one question each about staffing, shifts and communication, or replace that
+with another fixed trio. Review semantic diversity before returning. Naming two
+themes inside one request can be useful for a Unique Relationship; for a Connected finding,
+do not make the shared-condition question combine both themes. Naming all themes in every
+question is not useful. Do not presume an employee
 shares the average score; leave room for 'none' or a different experience.
 FINAL QUESTION REVIEW (perform within this response, not an extra API call)
 Check each question against its ONE purpose. Verify that answering each question would give the
@@ -114,10 +200,13 @@ Remove extra interrogative clauses (including and-what, and-which, and-can-you) 
 one request. Do not force a choice between survey items or force every item into the same request.
 No first-person I anywhere. A single request about the employee's priority need not explain
 what the manager will do afterward. Avoid assuming a positive or negative experience occurred.
-Honor the actual Q04 seven-day and Q11 six-month survey wording when describing measurements.
+When a question explores Q04, ask about recognition or praise for good work within the last
+seven days; visibility of work alone is not the measured experience. Preserve the original
+item meaning and reference period for other survey items as well. When a question explores
+Q11 progress conversations, retain its last-six-months frame.
 Review the three questions for distinct information, direct address, relationship focus and
 noncausal wording before returning. Do not just add different introductory words.
 question_examples contains hypothetical demonstrations of varied question purposes. They are
 STYLE GUIDANCE ONLY, not evidence that those detections or team conditions exist. Adapt the
 purposes to analytical_facts, actual survey wording, score direction, detection type, team and
-relevant manager notes; never copy example questions or import their facts into this finding.
+relevant content from manager_feedback; never copy example questions or import their facts into this finding.

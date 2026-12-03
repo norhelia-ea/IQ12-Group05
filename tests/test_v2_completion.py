@@ -6,6 +6,7 @@ from test_api import client,login
 from test_v2_notes import flow,generate
 from iq12.data import DataRepository
 from iq12.ai.service import ordinary_text
+from iq12.ai.client import AIUnavailable
 
 
 def test_historical_percentiles_and_levels_match_each_years_existing_formula():
@@ -94,7 +95,7 @@ def test_new_prose_uses_names_and_one_decimal_without_rewriting_facts():
     assert ordinary_text('Overall and all teams.',{'team_id':'all','team_name':'All teams'})=='Overall and all teams.'
 
 
-def test_overlapping_suggestions_are_in_provider_context_and_exact_repeats_rejected(flow,monkeypatch):
+def test_overlapping_suggestions_are_metadata_only_in_provider_context_and_exact_repeats_rejected(flow,monkeypatch):
     c,q,store,service,calls,_=flow
     import iq12.main as main
     other=next(i for i in main.repository().analysis(q['team_id'],2026)['inventory'] if i['displayed'] and i['type']=='Unique Relationship' and 'Q00' in i['questions'])
@@ -104,7 +105,9 @@ def test_overlapping_suggestions_are_in_provider_context_and_exact_repeats_rejec
     result=generate(c,q)
     assert result.status_code==200
     context=json.loads(calls[-1]['input'].split('\nReturn ')[0])
-    assert context['related_suggestions'][0]['questions']==first['questions']
+    assert context['related_suggestions'][0]['finding_id']==other['id']
+    assert 'questions' not in context['related_suggestions'][0]
+    assert first['questions'][0] not in calls[-1]['input']
     from types import SimpleNamespace
     output={'what_it_means':'Offline fixture explanation','why_it_matters':'Offline contextual explanation','potential_impact':'Exploratory association only','questions':first['questions'],'source_ids':['fixture-p2-c0']}
     monkeypatch.setattr('iq12.ai.service.azure_client',lambda:SimpleNamespace(responses=SimpleNamespace(create=lambda **kw:SimpleNamespace(status='completed',output_text=json.dumps(output))),close=lambda:None))
@@ -216,20 +219,29 @@ def test_q00_prefers_its_actual_measurement_source_over_broad_outcome_research(f
 
 
 def test_overlapping_trio_question_plan_explores_distinct_combination(flow):
-    from iq12.ai.service import DETAILS_PROMPT_VERSION
     from iq12.contracts import V2_POLICY_VERSION
     from uuid import uuid4
     c,q,store,service,calls,_=flow
     inventory=DataRepository().analysis('WH-O01-T02',2025)['inventory']
     first=next(i for i in inventory if i['type']=='Connected Weakness' and i['questions']==['Q04','Q05','Q07'])
     other=next(i for i in inventory if i['type']=='Connected Weakness' and i['questions']==['Q04','Q05','Q08'])
-    store.save_snapshot_generation('test-overlap',first,{'snapshot_id':str(uuid4()),'questions':['Shared praise and care question?']},[],V2_POLICY_VERSION,DETAILS_PROMPT_VERSION,service.retriever.fingerprint)
+    store.save_snapshot_generation('test-overlap',first,{'snapshot_id':str(uuid4()),'questions':['Shared praise and care question?']},[],V2_POLICY_VERSION,'19.21-natural-complementary-questions',service.retriever.fingerprint)
     context,_=service.context(other,'')
-    assert [p['purpose'] for p in context['question_plan']]==['concrete_experience','possible_obstacle','employee_priority']
+    assert 'question_plan' not in context
     assert set(context['eligible_themes'])==set(other['questions'])
     assert context['related_suggestions'][0]['questions']==['Shared praise and care question?']
-    assert 'different informational purposes' in context['question_focus']
+    assert 'different plausible work conditions' in context['question_focus']
     assert not calls
+    # Historical wording remains in the local duplicate guard, but only overlap
+    # metadata reaches the model so a prior detection cannot set its phrasing.
+    try:
+        service.generate(other,'',refresh=True)
+    except AIUnavailable:
+        pass
+    sent=json.loads(calls[-1]['input'].split('\nReturn ')[0])
+    assert sent['related_suggestions'][0]['finding_id']==first['id']
+    assert set(sent['related_suggestions'][0]['question_ids'])==set(first['questions'])
+    assert 'Shared praise and care question?' not in calls[-1]['input']
 
 
 def test_generation_focus_uses_latest_included_note_not_a_later_record(flow):

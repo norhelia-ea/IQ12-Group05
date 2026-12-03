@@ -81,6 +81,9 @@ def test_cached_generation_and_refresh_create_immutable_context_versions(flow):
     assert output['note_ids']==[note['note_id']]
     context=json.loads(calls[-1]['input'].split('\nReturn ')[0])
     assert note['text'] in context['manager_feedback']
+    assert context['conversation_stage']=='follow-up'
+    assert context['latest_manager_observation']['text']==note['text']
+    assert context['previous_questions']==initial['questions']
     link=c.get('/api/notes',params=q).json()['notes'][0]['snapshot_id']
     assert link==output['snapshot_id']
     refreshed=generate(c,q,True).json()
@@ -93,6 +96,25 @@ def test_cached_generation_and_refresh_create_immutable_context_versions(flow):
     assert snapshot['policy_version']=='iq12-v2' and snapshot['prompt_version']==DETAILS_PROMPT_VERSION
     assert snapshot['corpus_fingerprint']=='test-corpus-v1'
     assert len(store.notes(q['team_id'],q['year'],q['finding_id']))==1
+
+
+def test_refresh_rejects_exact_previous_question_set_without_replacing_snapshot(flow, monkeypatch):
+    import iq12.ai.service as module
+    c,q,store,service,calls,_=flow
+    initial=generate(c,q).json()
+    def repeat_previous(**kwargs):
+        calls.append(kwargs)
+        return SimpleNamespace(status='completed',output_text=json.dumps({
+            'what_it_means':'The supplied score differs from the benchmark.',
+            'why_it_matters':'This result merits discussion in context.',
+            'potential_impact':'A discussion could clarify the experience.',
+            'questions':initial['questions'],'source_ids':['fixture-p2-c0']}))
+    monkeypatch.setattr(module,'azure_client',lambda:SimpleNamespace(
+        responses=SimpleNamespace(create=repeat_previous),close=lambda:None))
+    assert generate(c,q,True).status_code==503
+    assert store.snapshot(q['team_id'],q['year'],q['finding_id'])['snapshot_id']==initial['snapshot_id']
+    sent=json.loads(calls[-1]['input'].split('\nReturn ')[0])
+    assert sent['previous_questions']==initial['questions']
 
 
 def test_failed_regeneration_preserves_note_previous_output_and_exact_restore_needs_no_provider(flow,monkeypatch):

@@ -88,6 +88,16 @@ temp/
 *.orig
 /backend.zip
 /data_generation.zip
+/analysis.zip
+/backend/iq12.zip
+/test-results/
+~$*.docx
+~$*.pptx
+
+# Private working reviews and one-off live evaluation helpers
+/docs/SUGGESTED_QUESTIONS_HUMAN_REVIEW_KEY.md
+/docs/IQ12_AI_Generation_Methodology_Investigation_EN.docx
+/scripts/manual_question_quality_eval.py
 
 # Local databases, conversation history, and their journals
 *.db

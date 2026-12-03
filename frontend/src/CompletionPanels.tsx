@@ -16,10 +16,10 @@ export function ScoreNotesCard({group,note,status,busy,generate}:{group:string;n
   // A short string can still exceed five lines on narrow screens.
   const hasMore=!!note;
   return <div className="score-note-card"><strong>{group}</strong>
-    {status?.loading && <p role="status">{status.waiting ? "Waiting for another AI request to finish…" : "Generating notes…"}</p>}
+    {(status?.loading || !note && !status?.error) && <p role="status">{status?.waiting ? "Waiting for another AI request to finish…" : "Generating notes…"}</p>}
     {status?.error && <p role="alert" className="ai-error">{status.error}</p>}
     {note && <><div id={contentId} className={`score-note-text ${expanded?'expanded':'collapsed'}`}>{expanded ? <><p>{note.what_it_means}</p><p>{note.why_it_matters}</p>{note.potential_impact && <p>{note.potential_impact}</p>}<Sources citations={note.citations}/></> : <p className="score-note-preview">{text}</p>}</div>{hasMore && <button className="text-button" aria-expanded={expanded} aria-controls={contentId} onClick={()=>setExpanded(!expanded)}>{expanded?'Show less':'Show more'}</button>}</>}
-    <button className="text-button" disabled={busy} onClick={()=>generate(!!note)}>{note?'Refresh notes':status?.error?'Retry notes':status?.loading?'Generating notes…':'Generate notes'}</button>
+    {(note || status?.error) && <button className="text-button" disabled={busy} onClick={()=>generate(!!note)}>{note?'Refresh notes':'Retry notes'}</button>}
   </div>;
 }
 

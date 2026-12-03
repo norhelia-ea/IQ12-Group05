@@ -1,72 +1,83 @@
 # IQ12 2.0
 
-A local manager-workflow prototype built from the supplied Goal Prompt and complementary documents. React, TypeScript and Vite render the interface; FastAPI and Python perform all deterministic processing. The GWU Azure OpenAI sandbox supports only grounded AI explanations, questions and chat.
+IQ12 is an academic employee-engagement decision-support application for healthcare managers. It turns fictional annual Q12-style survey responses into transparent statistical findings, research-grounded explanations, and practical conversation starters. Managers **Connect** results across questions, **Understand** evidence and employee context, and **Improve** through documented conversations and follow-up. IQ12 extends the engagement framework; it is not affiliated with or a replacement for Gallup's survey service.
 
-## Current version and statistical profiles
+The current local application uses the **validated V2** profile, GWU Azure OpenAI **GPT-5.4**, and Detection Details/Suggested Questions prompt **19.22**. AI output quality remains subject to human review. No real employee or patient responses are included.
 
-`./start.sh` defaults to the approved **validated-v2 local profile**: existing
-Willowmere V2 responses, unchanged healthcare benchmark, two-sided Welch p ≤ .05,
-Connected strict positive Pearson r > .70 (all three edges for a trio), and
-Unique independent Fisher comparisons with BH-FDR q = .05 across all 78 tests
-per team/year. Approved display/deduplication and independent relationship
-completion rules remain in effect. Covered Score Differences remain visible
-without creating duplicate progress items.
+## Contents
 
-`./start.sh --original` retains the original dataset and qualification (Connected
-r > .75, raw Fisher p ≤ .05), with separate storage for reference. The approved
-Render build/start scripts now explicitly select **validated-v2**, matching normal
-local startup. This does not migrate Original history into V2 or upload the Mac's
-SQLite. See [the local/Render alignment record](docs/RENDER_V2_ALIGNMENT.md) for
-release checks and the distinction between prepared configuration and verified
-hosted deployment.
+- [Features](#features)
+- [Architecture](#architecture)
+- [Statistical methodology](#statistical-methodology)
+- [GWU Azure OpenAI integration](#gwu-azure-openai-integration)
+- [RAG pipeline](#rag-pipeline)
+- [Data and benchmark](#data-and-benchmark)
+- [Installation and local setup](#installation-and-local-setup)
+- [Environment and security](#environment-and-security)
+- [Repository map](#repository-map)
+- [Testing and validation](#testing-and-validation)
+- [Limitations and future work](#limitations-and-future-work)
+- [Project team](#project-team)
 
-Local V2 state lives in ignored `runtime/local-v2/`; original state lives in
-ignored `runtime/`. SQLite, Saved Notes, chat and completion history are never
-included in the repository. No migration between profiles is required to switch
-back. The existing packaged reference index is shared read-only.
+## Features
 
-Recent improvements include the shared research-grounded Daily Tip, interactive
-Team Performance legend, accessibility and workflow styling, task-specific AI
-quality guards and retrieval, and audience-specific reports. The current local
-team-report redesign uses a fixed analyst structure, a requested 1–10-page
-length, PDF printing, and editable Word download. Final real-GWU content and
-Word pagination checks remain pending. See [report behavior and validation](docs/AI_GENERATED_REPORTS.md),
-[AI quality improvements](docs/AI_QUALITY_IMPROVEMENTS.md), and the
-[GitHub update record](docs/GITHUB_UPDATE_2026_11_08.md).
+- **Home:** organization/team overview, relationship visualization, recent activity, and a shared daily AI tip.
+- **Engagement Progress:** score comparisons; Score Difference, Connected Strength, Connected Weakness, and Unique Relationship findings; pair/trio navigation; statistical evidence; independent progress statuses; and Saved Notes.
+- **Detection Details and Suggested Questions:** GPT-5.4 explains a selected finding and generates three employee-facing questions. Opening reuses an eligible snapshot or generates once; Refresh requests new content. Saving an observation preserves history and updates the AI context.
+- **Chat with IQ12:** conversational follow-up about the selected finding, with prior messages and research citations when relevant. Enter sends; Shift+Enter adds a line.
+- **Score Analysis:** scores, trends, benchmark percentiles, interactive team-performance chart, and five IQ12 Notes categories.
+- **Reports:** team or organization reports for a selected audience and requested length, with structured preview, print/PDF, and editable Word export.
 
-[Phase 4 Saved Notes and AI history](docs/V2_PHASE4_NOTES_AI.md) is active.
-Opening a detection reuses valid cached AI or generates once on a cache miss.
-Save Notes appends a timestamped record and automatically updates details and
-three questions. Failed AI leaves notes and previous output intact; Retry does
-not resave the note. A note's restore icon reads its exact saved AI snapshot
-without a provider request.
+Deterministic evidence is available without an AI credential. AI actions require authorized GWU access. The local manager selector supports demonstration, not production authentication.
 
-[Phase 5 manager presentation](docs/V2_PHASE5_PRESENTATION.md) adds the Home
-team-score heatmap, one-decimal general displays, detailed technical evidence,
-score rings, hierarchy-colored networks, the v2 globe logo, and visible IQ12
-Notes loading/error/retry states. Full numerical precision and existing saved
-state are preserved. [The v2 completion follow-up](docs/V2_COMPLETION_REPORT.md)
-implements the remaining local functionality: selectable Lookback, historical
-percentiles/category references, calculation help, grouped expandable IQ12 Notes,
-Home filtering/assistant explanation, descriptive relationship history, internal
-sensitivity diagnostics and actual coverage reporting. The explicitly approved
-hierarchy-metadata correction preserves all observations and statistical results.
+## Architecture
 
-The [Goal Prompt v2 requirement matrix](docs/V2_REQUIREMENTS_VERIFICATION.md)
-and phase reports describe the earlier implementation milestones; they are not
-proof of current hosted acceptance. Latest local regression: **277 Python tests
-passed; 58 Chrome tests passed, 1 fixture-dependent test skipped; TypeScript/Vite
-build passed**. Some report audiences still need fresh live validation, and
-Safari native print pagination remains a manual check. Private saved GWU outputs,
-notes/chat captures, databases and browser screenshots stay local rather than
-being shipped with the source.
+```mermaid
+flowchart LR
+    UI[React + TypeScript frontend] -->|same-origin /api| API[FastAPI backend]
+    API --> STATS[Deterministic analytics and detection mapping]
+    STATS --> DATA[Willowmere V2 and healthcare benchmark CSVs]
+    API --> STORE[SQLite: notes, progress, chat, AI snapshots]
+    API --> AI[AI services and output validation]
+    AI --> RAG[Page-preserving RAG retrieval]
+    RAG --> INDEX[Packaged research index and PDFs]
+    AI --> GWU[GWU Azure OpenAI: GPT-5.4]
+    RAG --> GWU
+```
 
-## Install from a fresh clone
+The [statistical engine](backend/iq12/analytics.py) qualifies findings. [AI services](backend/iq12/ai/) explain them and propose exploratory questions; they do not determine significance or change scores. [FastAPI routes](backend/iq12/main.py) serve the frontend, evidence, AI workflows, notes, and reports. See [architecture notes](docs/ARCHITECTURE.md).
 
-Validated locally on macOS with **Python 3.11.16**, **Node.js 26.9.0**, and
-**npm 11.19.1**. Use Python 3.11. Git, Python and Node/npm must be installed first;
-browser tests also require Google Chrome. The Python lock file records the tested
-macOS environment; frontend versions are locked in `frontend/package-lock.json`.
+## Statistical methodology
+
+The active V2 profile applies one fixed policy to all 55 team/year combinations (11 teams × 2022–2026):
+
+| Finding | Qualification |
+| --- | --- |
+| Score Difference | Same-year team mean versus pooled healthcare benchmark, using a two-sided Welch test, **p ≤ 0.05**. |
+| Connected Strength / Weakness | Two or three questions, each with a significant Welch Score Difference in the **same direction**. Every within-team pairwise Pearson correlation must be **strictly r > 0.70** (all three edges for a trio). Above-benchmark questions form Strength; below-benchmark questions form Weakness. |
+| Unique Relationship | Independent Fisher r-to-z comparison of team correlation with same-year pooled healthcare benchmark correlation. All **78** question-pair p-values per team/year form one Benjamini–Hochberg family; **adjusted q ≤ 0.05** qualifies a pair. A trio requires all three pairs to qualify and their team-minus-benchmark correlation differences to have the same sign. |
+
+Approved display rules suppress a Connected pair contained in a displayed same-type Connected trio and suppress Unique edges represented by Connected findings. Distinct overlapping trios remain separate. Qualifying hidden evidence is retained internally. A Score Difference remains visible in its question view; if a displayed relationship covers that question, it adds no second progress item. Relationship statuses are independent, and saving notes never marks another finding addressed. See [V2 statistics](docs/V2_PHASE2_STATISTICS.md), [progress rules](docs/V2_PHASE3_PROGRESS.md), and [Unique trio rules](docs/UNIQUE_RELATIONSHIP_TRIOS.md). The older Original profile is retained separately for reference.
+
+## GWU Azure OpenAI integration
+
+The backend [Azure client](backend/iq12/ai/client.py) connects to the fixed GWU resource `https://gw-sb-05.openai.azure.com/` using API version `2025-03-01-preview`. [Model configuration](backend/iq12/ai/model.py) selects `gpt-5.4` for generation. The [RAG service](backend/iq12/ai/rag.py) uses `text-embedding-3-small` for query embeddings and the prebuilt research index. The key is obtained server-side from `GW_AZURE_OPENAI_KEY` or, on macOS, the dedicated IQ12 Keychain item; it is never sent to the browser.
+
+[Detection generation](backend/iq12/ai/service.py) assembles verified detection facts, survey-item wording, team/year, retrieved research passages, Saved Notes, and relevant prior context. The active prompt is [details_current.txt](backend/iq12/ai/details_current.txt), version `19.22-exploratory-followup-questions`. [IQ12 Notes](backend/iq12/ai/service.py), [daily tips](backend/iq12/ai/daily_tip.py), chat, and [reports](backend/iq12/ai/reports.py) also use real GWU generation. Outputs pass schema and evidence-language validation. Model/prompt/context-aware cache keys prevent mixing versions, and immutable snapshots preserve earlier output. Refresh is deliberate; invalid output or provider failure preserves prior content rather than inventing an answer. The Azure SDK has no automatic retries. See [AI quality](docs/AI_QUALITY_IMPROVEMENTS.md) and [19.22 review](docs/SUGGESTED_QUESTIONS_V19_22.md).
+
+## RAG pipeline
+
+The curated corpus lists **10 PDFs** in [rag.py](backend/iq12/ai/rag.py): selected Gallup engagement and conversation guidance, healthcare work-environment and teamwork sources, and healthcare-engagement research. [Source PDFs](<RAG Model Documents/>) retain their original locations; one hierarchy PDF is under [Goal Prompting](<Goal Prompting/>). Page text is split into overlapping chunks without crossing page boundaries. The [packaged index](knowledge/index/) contains **185 passages** and 1,536-dimensional embeddings. Retrieval combines vector similarity with a lexical term score, filters bibliography pages, and diversifies source pages before supplying up to five passages. Manager-facing citations use document titles/pages and links rather than raw chunk IDs.
+
+The packaged index lets a fresh clone run without re-embedding. Changing a PDF invalidates the corpus fingerprint and requires a deliberate rebuild with real GWU embedding requests. Retrieval relevance and limited access to proprietary Gallup research remain limitations; index size alone is not the issue. No new documents are ingested automatically.
+
+## Data and benchmark
+
+The active [Willowmere V2 CSVs](data_generation/willowmere/candidates/varied_correlations_v2/outputs/) contain **5,000 fictional survey rows**, 11 teams, five years (2022–2026), and Q00–Q12 ratings. The independent [healthcare benchmark CSVs](data_generation/benchmark/outputs/) contain **100,345 synthetic rows** from 20 fictional organizations and 220 role-matched teams across the same years. Original Willowmere and inactive candidate datasets remain available for reproduction/regression, but validated V2 loads only its approved Willowmere path. The benchmark is unchanged. [Data loading](backend/iq12/data.py) and [provenance](data_generation/) explain structure and reproducibility. Synthetic results cannot establish real employer outcomes.
+
+## Installation and local setup
+
+Prerequisites: Git, **Python 3.11** (project pin `3.11.16`), **Node.js 26** (pin `26.9.0`), npm, and private-repository access. Google Chrome is needed for the current browser tests. From a fresh checkout on macOS or Linux:
 
 ```sh
 git clone https://github.com/norhelia-ea/IQ12-Group05.git
@@ -75,154 +86,62 @@ python3.11 -m venv .venv
 .venv/bin/python -m pip install -r requirements-lock.txt
 npm --prefix frontend ci
 npm --prefix frontend run build
-```
-
-The reviewed synthetic CSVs are included, so deterministic application features
-can run immediately after installation. Do not regenerate them during setup.
-Virtual environments, dependencies, production builds, local databases, saved
-conversations and the local RAG index are intentionally excluded from Git. A
-separate validated reference-only index is included in `knowledge/index/` for
-deployment; it contains no local application state or credentials.
-
-## Configure AI securely
-
-The application only accesses the assigned `gw-sb-05` Azure OpenAI resource. Its
-credential is **not included**. The backend first checks `GW_AZURE_OPENAI_KEY`,
-then its dedicated macOS Keychain item. Each collaborator must configure their own
-authorized local access; a Keychain entry on another Mac is not transferred by Git.
-
-On macOS/zsh, this hidden prompt keeps the key out of shell command history:
-
-```zsh
-read -rs 'GW_AZURE_OPENAI_KEY?Enter the authorized GWU key (hidden): '
-export GW_AZURE_OPENAI_KEY
-.venv/bin/python scripts/configure_ai_credential.py
-unset GW_AZURE_OPENAI_KEY
-```
-
-Enter the value only at the hidden prompt. Registration securely saves the existing
-key in the IQ12-specific macOS Keychain item and refuses to replace a different
-existing item. No new API key is created. Alternatively, supply the environment
-variable securely through the backend's launch environment. `.env.example` is a
-secret-free reference template; the backend **does not automatically load `.env`**.
-The endpoint field in that template does not override the fixed backend endpoint.
-
-Local startup defaults to the index in ignored `runtime/`. On a fresh clone,
-reuse the included reference index without making embedding requests by setting
-this variable in the same terminal before `./start.sh`:
-
-```sh
 export IQ12_RAG_DIR="$PWD/knowledge/index"
+IQ12_PORT=8001 ./start.sh
 ```
 
-Alternatively, to deliberately build a new local index after configuring authorized
-access, leave `IQ12_RAG_DIR` unset and run:
+Open **http://127.0.0.1:8001/**. Without `IQ12_PORT=8001`, `./start.sh` defaults to **http://127.0.0.1:8000/**. Reviewed CSVs and the packaged index are included; ordinary setup neither regenerates data nor calls GWU. Stop with **Ctrl+C**, then repeat the final command to restart. Rebuild after frontend changes. `./start.sh --offline` disables real provider access for local review; AI actions report unavailable generation. `./start.sh --original` selects a reference profile with separate storage.
 
-```sh
-.venv/bin/python scripts/index_knowledge.py
+To enable AI, supply an **authorized** GWU key to the backend launch environment or register it in the dedicated macOS Keychain with [the credential helper](scripts/configure_ai_credential.py), which prompts without putting a key in code or a command argument. Credentials are never supplied by this repository. Do not paste a key into `.env.example`, browser code, screenshots, or logs. The backend does **not** automatically load `.env`. If AI reports an unavailable credential, check the server-side configuration and restart. For a missing/stale index, set `IQ12_RAG_DIR` as above; [index_knowledge.py](scripts/index_knowledge.py) is an explicit, API-consuming rebuild. `/api/health` is a credential-free profile check; `/api/docs` shows local API documentation.
+
+## Environment and security
+
+The [safe template](.env.example) lists names without secrets. `GW_AZURE_OPENAI_KEY` is required for live AI when no Keychain item is available. `IQ12_PORT`, `IQ12_RAG_DIR`, and `APP_ORIGIN` are optional. The endpoint/API version are fixed in backend code; no endpoint environment variable is read. `start.sh` selects validated V2. The existing [Render scripts](scripts/) also select V2 and bind to assigned `PORT`. Render Free SQLite is **ephemeral**; local SQLite, notes, progress, chats, sessions, and snapshots are not published. See [Render operations](docs/RENDER.md) before a separately authorized deployment.
+
+The [.gitignore](.gitignore) excludes keys, `.env`, virtual environments, dependencies, databases, analyses, browser artifacts, and backups. A private repository is not a credential store. Third-party research PDFs already present may have redistribution limits; private academic access does not grant a public reuse license.
+
+## Repository map
+
+```text
+frontend/                 React, TypeScript, charts, styles, browser tests
+backend/iq12/             FastAPI, statistics, data, storage, reports
+backend/iq12/ai/          Active prompts, GWU integration, RAG, validators
+data_generation/          Generators, benchmark, Original and V2 synthetic CSVs
+knowledge/index/          Validated reference RAG index
+Goal Prompting/           Authoritative requirements and complementary material
+RAG Model Documents/      Curated and candidate research sources
+scripts/                  Startup, validation, data and index utilities
+tests/                    Python statistical, API, storage, AI contract tests
+docs/                     Current guidance and historical implementation reports
+archive/                  Superseded reviews and presentation proposals
+runtime/                  Local SQLite and mutable state (ignored by Git)
+analysis/                 Private evaluation captures (ignored by Git)
 ```
 
-**This command makes real GWU embedding requests.** It is not part of ordinary
-installation or testing. Reference PDFs and the curated manifest are included;
-the generated index stays in ignored `runtime/`. On an existing checkout with a
-valid index, reuse it. Deterministic calculations work without AI credentials;
-AI actions report unavailable configuration or a missing index explicitly.
+The [documentation index](docs/README.md) provides further navigation. Historical phase reports do not override current code or later decisions. The [archive](archive/README.md) is provenance, not a deployment source.
 
-## Run the application
+## Testing and validation
 
-From this workspace, run:
+These automated checks do not require a GWU key or call the provider:
 
 ```sh
-./start.sh
-```
-
-Then open **http://127.0.0.1:8000**. Home, Score Analysis and Engagement Progress are available. The application initially opens in the cross-team manager view. Use **Team access** to grant a team manager access, then switch the manager view. Profile switching is a local demonstration mechanism, not a production login system.
-
-In Engagement Progress, select a question to see its score comparison first.
-**Next pattern** opens relationship findings. Opening an uncached detection
-automatically generates real GWU details and three questions; valid caches are
-reused. Refresh deliberately requests new output. Saving a note durably appends
-it and regenerates using all current notes; exact historical snapshot restoration
-requires no provider request. Addressed status remains independent of notes/chat.
-History stays in `runtime/local-v2/iq12.sqlite3` by default (`runtime/iq12.sqlite3` for `--original`). Restart the backend after code updates.
-
-Score Analysis automatically loads all five IQ12 Notes categories when opened
-and when team/year filters change. Requests are sequential, reuse the backend's
-persistent cache, and retain explicit Refresh/Retry controls. See
-[automatic notes](docs/AUTOMATIC_SCORE_ANALYSIS_NOTES.md). The initial selection
-is All teams for the coordinator; explicit team links retain their scope. Lookback chooses an earlier comparison wave. Hover,
-focus or click calculation-help icons, expand Notes inside each hierarchy group,
-and inspect relationship history from a selected relationship. The former sidebar Coverage Report button is removed; backend coverage evidence remains available. Internal sensitivity diagnostics do not change active qualification.
-
-For **cost-free offline browser review/testing**, use the disposable test harness
-below instead of the normal server. It explicitly disables live AI rather than
-inventing answers. The normal application retains its real GWU integration.
-
-
-On the original development Mac, the existing credential is already registered in
-Keychain. macOS may ask you to permit the workspace Python executable to access
-that item. Restart the backend after updating its code. Never paste the key into
-source code, browser fields, logs or shell commands. No key is sent to the frontend.
-The endpoint is fixed to `https://gw-sb-05.openai.azure.com/`.
-
-## Development
-
-For a single-service Render demo, see [Render setup](docs/RENDER.md) for exact
-dashboard fields, secure environment configuration, verification and Free-plan
-persistence limitations. `start.sh` remains the local Mac launcher.
-
-Use the workspace `.venv` for Python commands. Direct dependencies are described
-in `requirements.txt`; installed versions are pinned in `requirements-lock.txt`.
-Frontend exact versions are in `frontend/package-lock.json`.
-
-```sh
-# Backend
-.venv/bin/python -m uvicorn iq12.main:app --app-dir backend --host 127.0.0.1 --port 8000 --no-access-log
-
-# Frontend development server, in a second terminal
-npm --prefix frontend run dev
-
-# Build the frontend for same-origin serving by FastAPI
+.venv/bin/python -B -m pytest -q
 npm --prefix frontend run build
-
-# Deterministic tests; these do not call Azure
-.venv/bin/python -m pytest
-
-# In a separate terminal: disposable test backend, no real database/credential/API use
-PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -B scripts/serve_test_app.py
-
-# In another terminal: browser tests against that backend, installed Google Chrome
-# Serialize existing V2 views for layout tests; does not generate data or access SQLite
-.venv/bin/python -B frontend/e2e/team-performance-fixture.py /tmp/iq12-team-performance-fixture.json
-IQ12_TEAM_PERFORMANCE_FIXTURE=/tmp/iq12-team-performance-fixture.json IQ12_E2E_BASE_URL=http://127.0.0.1:8076 npm --prefix frontend run test:e2e
+IQ12_LOCAL_PROFILE=validated-v2 IQ12_RAG_DIR="$PWD/knowledge/index" .venv/bin/python -B scripts/check_deployment.py
 ```
 
-Restart the backend after changes to Python code. API documentation is at `/api/docs`.
+Browser tests use [serve_test_app.py](scripts/serve_test_app.py), a disposable offline backend, plus Playwright/Chrome. See [Playwright configuration](frontend/playwright.config.ts) and [validation notes](docs/VALIDATION.md). Statistical tests check Welch, Fisher, BH, strict Pearson boundaries, pair/trio qualification, mapping, and progress identity. AI contract tests check schemas, quality guards, caching, preservation, and errors; they do not certify human-perceived quality.
 
-Chat responds conversationally to the latest message and keeps the selected
-finding and recent conversation available as context. **Enter** sends;
-**Shift+Enter** inserts a new line. See `docs/CHAT_BEHAVIOR.md` for the behavior
-changes and offline/live verification results.
+Version 19.22 underwent bounded **live GWU GPT-5.4 evaluation** with the application generation pipeline and disposable state, including four detection types, pairs/trios, and a saved-observation follow-up. This demonstrates connectivity and sample generation, not consistently excellent output or real-world validity. [The 19.22 record](docs/SUGGESTED_QUESTIONS_V19_22.md) and local evaluation artifacts describe scope; private raw captures remain excluded. Current repository-preparation checks are recorded in [final validation](docs/FINAL_DELIVERABLE_VALIDATION.md), rather than copied from older reports.
 
-## Data and knowledge
+## Limitations and future work
 
-- `data_generation/willowmere/candidates/varied_correlations_v2/outputs/`: approved active local synthetic V2 data; provenance is in its adjacent `METHODOLOGY.json`.
-- `data_generation/willowmere/candidates/minimal_correlation_diversity/`: inactive frozen research/test inputs, never selected by normal startup.
-- `data_generation/willowmere/generate.ipynb`: standalone original generation notebook; four CSVs in its `outputs/` folder.
-- `data_generation/benchmark/generate.ipynb`: independent standalone generation notebook; four CSVs in its own `outputs/` folder.
-- `data_generation/MANIFEST.json`: provenance and SHA-256 hashes of the eight included CSVs; all reproduce byte-for-byte from the generators. They contain fictional organizations and generated respondent IDs/scores, with no real employee or patient records.
-- `scripts/generate_data.py`: generation, structural validation and reproducibility checks. **Refuses to overwrite existing CSVs.** Do not rerun to improve detection counts.
-- `scripts/coverage_report.py`: downstream analysis QA only. Writes `runtime/coverage-report.json`; never changes data.
-- `scripts/index_knowledge.py`: explicit real embedding-index build against the GWU API. **Makes billable API requests.** Reuse the packaged `knowledge/index` for a fresh clone; rebuild only when separately authorized.
-- `scripts/verify_live_ai.py --run`: opt-in real AI integration verification. **Makes API requests.** Ordinary automated tests do not run it.
-- `scripts/verify_chat_behavior.py --run`: opt-in greeting, statistical question and follow-up verification, with a five-request cap. **Makes API requests.** It uses a temporary conversation database.
+- Synthetic responses and benchmark are demonstrations, not real organizational inference.
+- AI outputs vary; automated guards cannot guarantee naturalness, contextual sensitivity, or citation relevance. Human review remains necessary.
+- Some proprietary Gallup research is absent from the curated corpus. Extension requires rights and relevance review.
+- Local manager access is a demo mechanism; Render Free SQLite cannot guarantee durable records. Production authentication, durable storage, privacy controls, and broader accessibility/browser acceptance require separate work.
+- Inactive data experiments and historical reports are not active V2 policy.
 
-Ordinary Python and browser tests do not make Azure requests. Use the disposable
-`scripts/serve_test_app.py` server above for browser tests; a cache-dependent browser check can skip on a fresh
-checkout with no saved real AI generations. Do not generate real output just to
-populate that test. The development server uses a local demonstration profile
-selector; production authentication and hosting are not configured.
+## Project team
 
-The curated RAG manifest is in `backend/iq12/ai/rag.py`. Sources remain in their original folders. The validated reference-only index is packaged under `knowledge/index`; local mutable indexes and caches remain ignored runtime artifacts. Changes to source PDFs invalidate the index fingerprint. No Goal Prompt instructions or consulting-course documents are ingested as manager-facing evidence.
-
-See `docs/ASSUMPTIONS.md`, `docs/ARCHITECTURE.md` and `docs/VALIDATION.md` for policies, boundaries and verified behavior. Action Manager, forecasts, demographic analysis and production deployment are outside this implementation.
+IQ12 Group 05, **George Washington University Business Practicum**: Norhelia Echevarria, Emilia Puskas, Nicholas Botti, Naina Magadzire, and Ramin Gamzaev.

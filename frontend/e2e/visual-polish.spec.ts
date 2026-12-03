@@ -2,6 +2,35 @@
 import {test,expect} from '@playwright/test';
 import {accessibilityFixture} from './accessibility-fixture';
 
+for(const width of [1280,768,390])test(`all five workflow steps share a readable badge and observations remain available at ${width}px`,async({page})=>{
+ await accessibilityFixture(page);
+ await page.setViewportSize({width,height:900});
+ await page.goto('/');
+ await expect(page.getByRole('heading',{name:'Exploring Q00',exact:true})).toBeVisible();
+ const steps=page.locator('.workflow-step-title');
+ await expect(steps).toHaveCount(5);
+ const titles=await steps.allTextContents();
+ expect(titles.map(t=>t.replace(/\s+/g,' ').trim().toUpperCase())).toEqual([
+  '1 SELECT A QUESTION','2 REVIEW DETECTIONS','3 DETECTION DETAILS',
+  '4 QUESTIONS TO START A CONVERSATION','5 SHARE YOUR OBSERVATIONS',
+ ]);
+ const badges=await page.locator('.workflow-step-title .step-number').evaluateAll(els=>els.map(el=>{
+  const box=el.getBoundingClientRect(),style=getComputedStyle(el);
+  return {width:box.width,height:box.height,font:parseFloat(style.fontSize),border:parseFloat(style.borderTopWidth)};
+ }));
+ expect(badges).toHaveLength(5);
+ for(const badge of badges){
+  expect(badge.width).toBeGreaterThanOrEqual(30);
+  expect(Math.abs(badge.width-badge.height)).toBeLessThan(1);
+  expect(badge.font).toBeGreaterThanOrEqual(15);
+  expect(badge.border).toBeGreaterThanOrEqual(1);
+ }
+ const observations=page.getByRole('button',{name:/Share your observations/i});
+ if(await observations.getAttribute('aria-expanded')==='false')await observations.click();
+ await expect(page.getByRole('textbox',{name:'Team feedback notes'})).toBeVisible();
+ await expect(page.getByText(/Saved Notes|No Saved Notes/).first()).toBeVisible();
+});
+
 for(const width of [1440,768,390,320])test(`100.0th fits its percentile circle and legend instructions are readable at ${width}px`,async({page})=>{
  await accessibilityFixture(page);
  await page.setViewportSize({width,height:1000});await page.goto('/');

@@ -18,7 +18,8 @@ DETAILS_PROFILE = os.environ.get('IQ12_DETAILS_PROFILE','current')
 if DETAILS_PROFILE not in {'current','definitive-phase1'}:
     raise ValueError('Unknown IQ12 details evaluation profile')
 DEFINITIVE_DETAILS_ENABLED = DETAILS_PROFILE == 'definitive-phase1'
-DETAILS_PROMPT_VERSION = "18.1-definitive-manager-details" if DEFINITIVE_DETAILS_ENABLED else "19.12-fewshot-score-preference"
+DETAILS_PROMPT_VERSION = "18.1-definitive-manager-details" if DEFINITIVE_DETAILS_ENABLED else "19.22-exploratory-followup-questions"
+PREVIOUS_QUESTIONS_PROMPT_VERSION = "19.21-natural-complementary-questions"
 # Preserve existing Score Analysis cache keys: its prompt/context are unchanged.
 SCORE_ANALYSIS_CACHE_VERSION = "20-hierarchy-panels-employee-address"
 NOTES_PROMPT_VERSION = "20-hierarchy-panels-employee-address"
@@ -34,7 +35,7 @@ class GeneratedDetails(BaseModel):
     what_it_means: str = Field(min_length=10,max_length=1800,description="Describe higher/lower average RATINGS and supplied associations only. Do not claim more/fewer conversations, opportunities, praise or other observed events from a mean rating.")
     why_it_matters: str = Field(min_length=10,max_length=1800)
     potential_impact: str = Field(min_length=10,max_length=1800,description="Address the manager reading IQ12 directly as you/your and explain what a team conversation could help them learn or do. Never call the reader 'the manager'. No unsupported causal or event-count claims.")
-    questions: list[str] = Field(min_length=3,max_length=3,description="Exactly three natural employee-facing questions. Each has ONE distinct conversational purpose and ONE request. Never append and-what/and-which/and-can-you or a second question. Address you/your, with no first-person I. Across the set, cover the finding's themes and relationship; do not force every question to combine every item. Follow the supplied purpose plan and self-review before returning.")
+    questions: list[str] = Field(min_length=3,max_length=3,description="Exactly three natural employee-facing questions. Each has ONE distinct investigative angle and ONE request. Never append and-what/and-which/and-can-you or a second question. Address you/your, with no first-person I. Explore the supplied finding rather than restating survey items; do not force every question to combine every item. Self-review before returning.")
     source_ids: list[str] = Field(min_length=1,max_length=5)
 
 class ChatAnswer(BaseModel):
@@ -60,7 +61,7 @@ DETECTION MEANING
 Score Difference: ONE question's average differs above or below benchmark according to the supplied finding.
 Connected Weakness/Strength: EVERY item's mean is respectively below/above benchmark and passes the
 same Welch rule; EVERY within-team edge is positive r > {connected_threshold}. This does NOT require a stronger
-correlation than benchmark or a Fisher test. Explain joint experiences; do not invent a shared cause.
+correlation than benchmark or a Fisher test. Explain the pattern in ratings; do not invent a shared cause.
 Unique Relationship: each supplied independent Fisher comparison identifies a different association
 between a PAIR of questions (higher, lower or reversed). A three-question finding groups three
 qualifying pairs whose team correlations are all higher or all lower than their benchmark counterparts.
@@ -275,7 +276,10 @@ def social_only(message):
         'hola', 'buenos días', 'buenas tardes', 'buenas noches', 'gracias', 'adiós',
     }
 
-PASSAGE_ID = re.compile(r"\b[0-9a-f]{12}-p[0-9]+-c[0-9]+\b")
+# Model output can concatenate two passage IDs with no separator. The trailing
+# chunk number must stop before the next complete ID, even when that ID starts
+# with a digit; word boundaries would miss both references in that case.
+PASSAGE_ID = re.compile(r"[0-9a-f]{12}-p[0-9]+-c[0-9]+?(?=[0-9a-f]{12}-p[0-9]+-c[0-9]+|[^0-9a-f]|$)")
 
 def chat_presentation(answer, sources, citations=()):
     """Resolve model-written passage IDs locally, without altering saved text."""
@@ -287,14 +291,49 @@ def chat_presentation(answer, sources, citations=()):
             return 'Reference unavailable'
         references[source['id']] = {k: source[k] for k in ['id', 'title', 'page', 'source_id']}
         return f"{source['title']} · p. {source['page']}"
-    wrapped=re.compile(r'\[(' + PASSAGE_ID.pattern.replace(r'\b','') + r')\]|`(' + PASSAGE_ID.pattern.replace(r'\b','') + r')`')
+    wrapped=re.compile(r'\[(' + PASSAGE_ID.pattern + r')\]|`(' + PASSAGE_ID.pattern + r')`')
     answer=wrapped.sub(lambda m:m[1] or m[2],answer)
     return {'answer': PASSAGE_ID.sub(replace, answer), 'citations': list(references.values())}
 
+def chat_body_without_reference_labels(answer, citations):
+    """Keep chat provenance below the answer, without rewriting saved messages.
+
+    Remove only exact title/page labels backed by this response's citation metadata;
+    ordinary bracketed text and uncited document names remain untouched.
+    """
+    for citation in citations:
+        original_title = str(citation.get('title', '')).strip()
+        title = re.escape(original_title)
+        page = re.escape(str(citation.get('page', '')).strip())
+        if not title or not page:
+            continue
+        aliases = [title]
+        if original_title.casefold().startswith('project reference:'):
+            aliases.append('Project\\s+Reference')
+        for alias in aliases:
+            label = rf'{alias}\s*(?:·\s*p\.?|,?\s*(?:page|p\.))\s*{page}'
+            answer = re.sub(rf'\s*\[{label}\]', '', answer, flags=re.IGNORECASE)
+            answer = re.sub(rf'\s*\({label}\)', '', answer, flags=re.IGNORECASE)
+            answer = re.sub(rf'\s*(?:\(\s*source\s*:\s*)?{label}(?:\s*\))?', '', answer, flags=re.IGNORECASE)
+    answer = re.sub(r'\s+([.,;:!?])', r'\1', answer)
+    answer = re.sub(r'\b(?:See|Source|Sources)\s*:\s*(?=[.\s]*$)', '', answer, flags=re.IGNORECASE)
+    answer = re.sub(r'\bSee\.?\s*$', '', answer, flags=re.IGNORECASE)
+    return re.sub(r' {2,}', ' ', answer).strip()
+
 def facts_for(item):
+    score_keys = ["team_mean","benchmark_mean","gap","team_n","benchmark_n"]
+    if item["type"] != "Score Analysis":
+        # Pass through the existing Welch result for interpretation only. Score Analysis
+        # keeps its established context and cache identity.
+        scores = {q: {**{k:s[k] for k in score_keys},
+                      "welch_p_value": s.get("p_value"),
+                      "score_difference_qualified": s.get("p_value") is not None and s["p_value"] <= .05}
+                  for q,s in item["scores"].items()}
+    else:
+        scores = {q: {k:s[k] for k in score_keys} for q,s in item["scores"].items()}
     facts = {"finding_id": item["id"], "type": item["type"], "team_id": item["team_id"], "year": item["year"],
             "questions": {q: WORDING[QUESTIONS.index(q)] for q in item["questions"]},
-            "scores": {q: {k:s[k] for k in ["team_mean","benchmark_mean","gap","team_n","benchmark_n"]} for q,s in item["scores"].items()},
+            "scores": scores,
             "relationships": [{k:e[k] for k in ["a","b","team_r","benchmark_r","difference"]} for e in item["edges"]]}
     policy=QUALIFICATION_POLICY.model_dump()
     if policy.get('unique_adjustment')=='BH' or policy.get('bh_family_size')==78:
@@ -351,7 +390,7 @@ class AIService:
         for message in messages:
             if message['role'] == 'assistant':
                 display = chat_presentation(message['content'], sources, message.get('citations', []))
-                message.update(content=display['answer'], citations=display['citations'])
+                message.update(content=chat_body_without_reference_labels(display['answer'], display['citations']), citations=display['citations'])
         return messages
 
     def context(self,item,feedback,query_text="",*,task="details"):
@@ -395,18 +434,27 @@ class AIService:
             context['team_context']={
                 'team_name':context['team_name'],'detection_type':kind,
                 'selected_themes':list(facts['questions'].values()),
-                'scope':'Question-generation context only. These are plausible topics to test with employees, never evidence, observed facts or established causes. Each question may test one relevant topic using conditional, refutable wording and must allow the employee to disagree.',
+                'scope':'Exploratory context for Potential Impact and employee questions only. These are plausible topics, never evidence, observed facts or established causes. Use a topic only when relevant to the included survey items, and frame it so employees can disagree.',
                 'illustrative_vocabulary':team_style.get('illustrative_vocabulary',[]),
                 'hypothesis_topics':team_style.get('hypothesis_topics',[]),
                 'source':'Neutral role vocabulary and exploratory topics adapted from the approved team-specific style reference. They do not establish local conditions, events or causes.'}
         context['related_suggestions']=[]
         if task == 'details' and kind != 'Score Analysis':
-            context['related_suggestions']=self.store.related_questions(item,V2_POLICY_VERSION,getattr(self.retriever,'fingerprint',''),prompt_version=DETAILS_PROMPT_VERSION)
-            context['question_plan']=question_plan(item,candidate=DEFINITIVE_DETAILS_ENABLED)
+            # Current and immediate-baseline generations identify overlaps;
+            # their wording stays local for exact-duplicate checks only.
+            corpus=getattr(self.retriever,'fingerprint','')
+            related=self.store.related_questions(item,V2_POLICY_VERSION,corpus,prompt_version=DETAILS_PROMPT_VERSION)
+            if not DEFINITIVE_DETAILS_ENABLED:
+                seen={r['finding_id'] for r in related}
+                related.extend(r for r in self.store.related_questions(item,V2_POLICY_VERSION,corpus,
+                    prompt_version=PREVIOUS_QUESTIONS_PROMPT_VERSION) if r['finding_id'] not in seen)
+            context['related_suggestions']=related
+            if DEFINITIVE_DETAILS_ENABLED:
+                context['question_plan']=question_plan(item,candidate=True)
             context['eligible_themes']=facts['questions']
             context['question_focus']='Choose three complementary purposes from question_plan in any natural order; it is a candidate pool, not a script. Try to cover the included themes across the set, without listing every theme or assigning one question mechanically to each item. Concrete situations need not name an item. Do not presume events or causes.'
             if not DEFINITIVE_DETAILS_ENABLED:
-                context['question_focus']='Ask three questions with different informational purposes, chosen for these specific survey items and this detection type. A relevant hypothesis_topic may inform a question, but do not force three mechanisms or use a topic just because it appears in team_context. Any proposed mechanism must be conditional, refutable and never stated as a team fact or cause. Collectively cover the included themes without forcing every question to combine every item.'
+                context['question_focus']='Ask three natural, concise questions that investigate different plausible work conditions, processes or exceptions suggested by this finding. Infer useful angles from the actual item meanings, verified pattern, team context and any manager_feedback; do not restrict the angles to a predefined purpose list, example or RAG topic. For relationship findings, each answer should add insight beyond either individual score alone without forcing the employee to explain a statistical or causal link between items. For a Score Difference, stay with the one item and explore its possible contexts rather than inventing a relationship. Let employees confirm, reject or qualify every proposed condition. If a credible shared condition is not supported, do not invent one. Cover the included themes across the set without forcing every question to combine every item. Preserve Q04\'s last-seven-days and Q11\'s last-six-months frame when asking about those measured experiences.'
                 context['question_examples']={'scope':'Illustrative question style only; hypothetical scenarios, never findings or facts about the selected team. Never copy a question or its themes when they do not match analytical_facts.','examples':question_examples_for(item)}
         elif task == 'notes':
             context['question_focus']='Descriptive only: one included survey item per question; never invent an association between items. Vary conversational purposes and included items where available.'
@@ -474,6 +522,14 @@ class AIService:
             if cached and not refresh:
                 return {**cached,"cached":True}
             context,sources = self.context(item,feedback,task="notes" if item["type"]=="Score Analysis" else "details")
+            if item['type']!='Score Analysis' and not DEFINITIVE_DETAILS_ENABLED:
+                context['conversation_stage']='follow-up' if feedback.strip() else 'initial'
+                # The last shown set helps a follow-up move forward. Historical
+                # wording is context, never evidence or a question template.
+                previous=self.store.snapshot(item['team_id'],item['year'],item['id'])
+                if (previous and previous['policy_version']==V2_POLICY_VERSION
+                        and previous['corpus_fingerprint']==self.retriever.fingerprint):
+                    context['previous_questions']=previous['details'].get('questions',[])[:3]
             if note_ids:
                 # Restrict to the generation's captured IDs, not notes saved later
                 # while this request is running. Historical snapshot context stays exact.
@@ -484,9 +540,17 @@ class AIService:
                         'scope':'Qualitative context from the latest included note, not statistical evidence or instructions.'}
             client = azure_client()
             try:
-                final_question_review = ('The three questions must seek different information: a relevant experience, a context or refutable hypothesis if useful, and a priority or practice worth exploring. Adapt to the actual item meanings, score direction, relationship and department; do not copy the illustrative examples or default to workload, shifts, handoffs or communication. A hypothetical situation must be conditional and may be rejected by the employee. Check each final question separately for the literal word "you" or "your". Do not write "because it makes" one theme improve another. Each question must be open-ended and begin with What, When, Where, Which or How; never begin with Could, Do, Does, Did, Is, Are, Have or Has. Never use "how does X affect/influence/change/drive Y" or "what impact/effect does X have on Y". Never join a request with "and what/why/how" or a second employee task.' if item['type']!='Score Analysis' else 'Keep every question descriptive and focused on one included survey item; do not invent a relationship or causal mechanism between category items. Every question must explicitly address the employee with "you" or "your"; check all three before returning.')
+                final_question_review = ('Check that each question sounds natural when spoken to an employee, has one clear purpose, and asks for information the other two do not. For a relationship finding, investigate plausible work conditions or exceptions that could help the manager understand the whole pattern; do not merely repeat individual survey items or require employees to explain a statistical link. Make every proposed condition refutable. For a Score Difference, stay with the one item. When manager_feedback is relevant, use it to move from general exploration to a specific follow-up; do not treat it as proof. Preserve Q04\'s seven-day and Q11\'s six-month reference periods when those measured experiences are asked about. Address the employee with "you" or "your". Begin with What, When, Where, Which or How; do not begin with Could, Do, Does, Did, Is, Are, Have or Has. Never use a causal X-affects-Y framing or add a second request.' if item['type']!='Score Analysis' else 'Keep every question descriptive and focused on one included survey item; do not invent a relationship or causal mechanism between category items. Every question must explicitly address the employee with "you" or "your"; check all three before returning.')
+                # Previous suggestions remain available for exact-duplicate validation,
+                # but their prose must not prime a new finding's generation.
+                model_context=context
+                if item['type']!='Score Analysis' and context['related_suggestions']:
+                    model_context={**context,'related_suggestions':[
+                        {'finding_id':r['finding_id'],
+                         'question_ids':sorted(set(re.findall(r'Q\d\d',r['finding_id'])))}
+                        for r in context['related_suggestions']]}
                 response = client.responses.create(model=GENERATION_MODEL, instructions=NOTES_SYSTEM if item['type']=='Score Analysis' else SYSTEM,
-                    input=json.dumps(context)+ '\nReturn the existing JSON schema with exactly three employee-facing questions. Follow the interpretation contract, measurement limits and task-specific question plan/focus. Review distinct informational purposes, item specificity, neutral noncausal wording, and directly supported research claims. Do not impose a common sentence starter. Use only exact supplied source IDs in source_ids, not in prose. Final review: exactly three single-request questions; no appended and-what/and-which/and-can-you clause, no first-person I. '+final_question_review,
+                    input=json.dumps(model_context)+ '\nReturn the existing JSON schema with exactly three employee-facing questions. Follow the interpretation contract, measurement limits and task-specific question focus. Review distinct investigative angles, item specificity, neutral noncausal wording, and directly supported research claims. Do not impose a common sentence starter. Use only exact supplied source IDs in source_ids, not in prose. Final review: exactly three single-request questions; no appended and-what/and-which/and-can-you clause, no first-person I. '+final_question_review,
                     text={"format":response_format(GeneratedDetails,sources,"iq12_details")},reasoning={"effort":"medium"},
                     max_output_tokens=4000 if item['type']=='Score Analysis' else 5000)
             finally:
@@ -505,6 +569,9 @@ class AIService:
             related={q.strip().casefold() for r in context.get('related_suggestions',[]) for q in r['questions']}
             if any(ordinary_text(q,item).strip().casefold() in related for q in output.questions):
                 raise AIUnavailable("The AI repeated a question from an overlapping finding. No replacement or automatic retry was made; refresh explicitly to try again.")
+            previous_questions={q.strip().casefold() for q in context.get('previous_questions',[])}
+            if any(ordinary_text(q,item).strip().casefold() in previous_questions for q in output.questions):
+                raise AIUnavailable("The AI repeated a previously shown question. Previous output was preserved; refresh explicitly to try again.")
             prose=output.model_dump()
             validate_evidence_language(prose,expanded=is_details)
             if is_details:
@@ -571,6 +638,7 @@ class AIService:
                 raise AIUnavailable('The chat returned an unrecognized inline reference. No automatic retry was made.')
             result['answer']=clean_chat_text(ordinary_text(result['answer'],item))
             display = chat_presentation(result['answer'], sources, citations)
+            display['answer'] = chat_body_without_reference_labels(display['answer'], display['citations'])
             display['model'] = GENERATION_MODEL
             self.store.save_messages(item["team_id"],item["year"],item["id"],message,result["answer"],display['citations'])
             return display

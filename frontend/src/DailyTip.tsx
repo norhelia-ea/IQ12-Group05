@@ -42,12 +42,17 @@ export function useDailyTip(enabled: boolean) {
 
 export function DailyTip({ state }: { state: ReturnType<typeof useDailyTip> }) {
   const { tip, busy, error, retryReady, retry } = state;
+  const [expanded, setExpanded] = useState(false);
+  useEffect(() => setExpanded(false), [tip?.date]);
   const failed = Boolean(error) || tip?.status === "failed";
   return <section className="daily-tip" aria-label="Tip of the Day">
     <BookOpen size={20} aria-hidden="true" />
     <strong>Tip of the Day</strong>
-    <p role="status">{busy ? "Preparing today’s tip…" : failed ? error || tip?.error
+    <p role="status" className={tip?.status === "ready" && !expanded ? "daily-tip-preview" : undefined}>{busy ? "Preparing today’s tip…" : failed ? error || tip?.error
       : !tip || tip.status === "generating" ? "Preparing today’s tip…" : tip.tip}</p>
+    {!failed && tip?.status === "ready" && (tip.tip?.length ?? 0) > 155 &&
+      <button className="text-button" type="button" aria-expanded={expanded}
+        onClick={() => setExpanded(value => !value)}>{expanded ? "Show less" : "Read full tip"}</button>}
     {failed && <button className="text-button" onClick={retry} disabled={busy || !retryReady}>
       <RefreshCw size={12} aria-hidden="true" />{retryReady ? "Try again" : "Retry available shortly"}
     </button>}

@@ -2591,7 +2591,14 @@ td > strong {
   background: #f5f0df;
 }
 .ai-error {
-  background: #faf1ed;
+  background: #f3f5ed;
+  color: #344237;
+}
+.ai-error details {
+  margin: .5rem 0;
+}
+.ai-error summary {
+  cursor: pointer;
 }
 .report-notice {
   margin: 1rem 0;
@@ -2920,7 +2927,7 @@ button:focus-visible, a:focus-visible, select:focus-visible, textarea:focus-visi
 .chat-alert { display:flex; align-items:center; gap:.75rem; width:100%; padding:.9rem 1rem; border:1px solid; border-radius:.5rem; overflow-wrap:anywhere; }
 .chat-alert > span { flex:1; min-width:0; }
 .chat-alert > div { display:flex; align-items:center; flex-wrap:wrap; gap:.5rem; }
-.chat-alert-error { background:#f8eee7; color:#8c5543; border-color:#e9d6c7; }
+.chat-alert-error { background:#f3f5ed; color:#344237; border-color:#dce0d3; }
 .chat-alert-info { background:#f5f0df; color:#5f664d; border-color:#e4dcc1; }
 .chat-panel h3 sup { font-size:.62em; position:relative; top:-.45em; margin-left:.08em; }
 .question-selector .section-header h3,
@@ -3138,4 +3145,68 @@ button:focus-visible, a:focus-visible, select:focus-visible, textarea:focus-visi
  .printing-engagement-report .team-report-table-scroll { overflow: visible; }
  .printing-engagement-report .team-report-section { break-inside: auto; }
  .printing-engagement-report .team-report-sheet h3,.printing-engagement-report .team-report-sheet h4 { break-after: avoid; }
+}
+
+/* Final presentation refinements: preserve the existing layout and data. */
+.step-number {
+  width: 2rem;
+  height: 2rem;
+  min-width: 2rem;
+  border-width: 1.5px;
+  color: #526747;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.section-header h3.workflow-step-title,
+.section-overline.workflow-step-title,
+.chat-panel .chat-toggle .workflow-step-title {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  min-width: 0;
+  color: #59634f;
+  font-size: .875rem;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.notes-step-heading { margin: 0; }
+.notes-step-heading .chat-toggle { min-height: 2.5rem; padding: .1rem 0; }
+.question-chip small { font-size: .875rem; font-weight: 600; min-height: 1.25rem; }
+.finding-caption { justify-content: center; text-align: center; text-wrap: balance; font-size: .875rem; line-height: 1.4; }
+.detection-description { max-width: none; text-wrap: balance; font-size: clamp(.875rem, .9vw, 1rem); }
+.network .edge-value { font-size: 1.0625rem; }
+.network .relationship-benchmark,
+.network .relationship-node-caption > span:not(.node-label) { font-size: .9375rem; }
+.sidebar { gap: 0; }
+.sidebar .logo { margin-bottom: 1.25rem; }
+.sidebar .nav-label { margin-top: 1rem; }
+.sidebar .nav-item { min-width: 0; gap: .5rem; white-space: normal; line-height: 1.25; }
+.sidebar .nav-item svg, .sidebar .nav-dot { flex-shrink: 0; }
+.sidebar .nav-item-label { min-width: 0; flex: 1; overflow-wrap: normal; }
+.sidebar .nav-dot { width: .4rem; height: .4rem; margin-left: .15rem; }
+.sidebar-guide { margin: 1rem .25rem 0; padding-top: .75rem; }
+.sidebar-guide strong { margin-top: .5rem; font-size: 1.125rem; }
+.sidebar-bottom { padding-top: .75rem; }
+.daily-tip-preview { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
+.team-report-table { table-layout: auto; font-size: 10.5pt; line-height: 1.28; }
+.team-report-table th, .team-report-table td { padding: .055in .065in; overflow-wrap: break-word; }
+.team-report-table thead th { white-space: normal; hyphens: none; }
+.team-report-actions { table-layout: fixed; }
+.team-report-actions th:nth-child(1), .team-report-actions td:nth-child(1) { width: 13%; white-space: nowrap; }
+.team-report-actions th:nth-child(2), .team-report-actions td:nth-child(2) { width: 22%; }
+.team-report-actions th:nth-child(3), .team-report-actions td:nth-child(3) { width: 49%; }
+.team-report-actions th:nth-child(4), .team-report-actions td:nth-child(4) { width: 16%; }
+.team-report-table .status-above { color: #536747; }
+.report-page-table th, .report-page-table td { vertical-align: top; padding: 5px 7px; overflow-wrap: break-word; }
+.report-page-table thead th { color: #344237; hyphens: none; }
+@media (min-width: 901px) and (max-width: 1200px) {
+  .sidebar .nav-item { font-size: .8rem; padding: .65rem .4rem; }
+}
+@media (max-width: 900px) {
+  .sidebar .nav-item-label { display: none; }
+  .sidebar .nav-item { justify-content: center; }
+  .sidebar .nav-dot { position: absolute; right: .2rem; top: .3rem; }
+  .sidebar .nav-item { position: relative; }
 }

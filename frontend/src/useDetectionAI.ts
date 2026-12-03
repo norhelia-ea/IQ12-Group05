@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { api, params } from "./api";
+import { api, params, APIError } from "./api";
 import type { AISnapshot, Details, NotesResponse } from "./types";
 
 type View = NotesResponse & {
@@ -7,6 +7,7 @@ type View = NotesResponse & {
   historical?: AISnapshot;
   loading: boolean;
   generating: boolean;
+  waiting: boolean;
   saving: boolean;
   draft: string;
   saved: boolean;
@@ -19,6 +20,7 @@ const empty = (): View => ({
   preserved_feedback: null,
   loading: false,
   generating: false,
+  waiting: false,
   saving: false,
   draft: "",
   saved: false,
@@ -29,6 +31,7 @@ const empty = (): View => ({
 
 /** All state is finding-scoped. A late response cannot populate another view. */
 export function useDetectionAI(team: string, year: number, findingId?: string) {
+  const MAX_BUSY_WAIT_MS = 120_000;
   const [views, setViews] = useState<Record<string, View>>({});
   const flights = useRef(new Map<string, Promise<void>>());
   const generationFlights = useRef(new Set<string>());
@@ -41,6 +44,8 @@ export function useDetectionAI(team: string, year: number, findingId?: string) {
   const update = (id: string, patch: Partial<View>) =>
     setViews((p) => ({ ...p, [id]: { ...(p[id] ?? empty()), ...patch } }));
   const query = params(team, year, findingId);
+  const currentScope = useRef(query);
+  currentScope.current = query;
 
   async function loadView(id: string, scope: string) {
     const [saved, cached] = await Promise.all([
@@ -63,9 +68,26 @@ export function useDetectionAI(team: string, year: number, findingId?: string) {
   async function generateFor(id: string, scope: string, refresh: boolean) {
     if (generationFlights.current.has(id)) return;
     generationFlights.current.add(id);
-    update(id, { generating: true, error: "" });
+    update(id, { generating: true, waiting: false, error: "" });
     try {
-      const details = await api<Details>("/ai/details?" + scope, { refresh });
+      const deadline = performance.now() + MAX_BUSY_WAIT_MS;
+      let details: Details;
+      for (;;) {
+        if (currentScope.current !== scope) return;
+        try {
+          details = await api<Details>("/ai/details?" + scope, { refresh });
+          break;
+        } catch (e) {
+          if (!(e instanceof APIError) || e.code !== "ai_busy") throw e;
+          const delay = e.retryAfter * 1000;
+          if (performance.now() + delay >= deadline) {
+            throw new Error("IQ12 is still preparing another AI request. Please try again shortly.");
+          }
+          update(id, { waiting: true });
+          await new Promise<void>(resolve => window.setTimeout(resolve, delay));
+        }
+      }
+      if (currentScope.current !== scope) return;
       update(id, { details, historical: undefined, previousOnly: false });
       const saved = await api<NotesResponse>("/notes?" + scope);
       update(id, saved);
@@ -73,7 +95,7 @@ export function useDetectionAI(team: string, year: number, findingId?: string) {
       update(id, { error: (e as Error).message });
     } finally {
       generationFlights.current.delete(id);
-      update(id, { generating: false });
+      update(id, { generating: false, waiting: false });
     }
   }
 

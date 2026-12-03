@@ -67,8 +67,19 @@ def test_reference_guided_current_prompt_uses_diverse_question_purposes():
     assert 'not a checklist' in module.SYSTEM
     strength=question_plan({'type':'Connected Strength','scores':{}},candidate=False)
     weakness=question_plan({'type':'Connected Weakness','scores':{}},candidate=False)
-    assert [entry['purpose'] for entry in strength]==['valued_experience','work_context','sustain_practice']
-    assert [entry['purpose'] for entry in weakness]==['concrete_experience','possible_obstacle','employee_priority']
+    assert [entry['purpose'] for entry in strength]==['valued_experience','work_context','sustain_practice','specific_exception']
+    assert [entry['purpose'] for entry in weakness]==['concrete_experience','possible_obstacle','employee_priority','specific_exception']
+    assert 'ILLUSTRATIVE DETECTION DETAILS' in module.SYSTEM
+    assert 'without an arbitrary word limit' in module.SYSTEM
+    assert 'not an exhaustive list, required order or template' in module.SYSTEM
+    assert 'question_plan' not in module.SYSTEM
+    assert 'manager_notes' not in module.SYSTEM
+    assert 'previous_questions to advance the conversation' in module.SYSTEM
+    assert 'Q00 asks about the COMPANY as a place to work' in module.SYSTEM
+    assert 'whether the condition applies or how the employee experiences it' in module.SYSTEM
+    assert 'how, if at\nall, might X be connected with Y' not in module.SYSTEM
+    assert 'Q11 progress conversations, retain its last-six-months frame' in module.SYSTEM
+    assert not any('When, if at all' in q for examples in module.QUESTION_EXAMPLES.values() for example in examples for q in example['questions'])
 
 
 def test_reference_guided_schema_addresses_manager_directly():
@@ -76,7 +87,7 @@ def test_reference_guided_schema_addresses_manager_directly():
     assert 'you/your' in description and "Never call the reader 'the manager'" in description
 
 
-def test_team_hypotheses_are_question_context_not_detection_evidence(flow):
+def test_team_hypotheses_are_exploratory_context_not_detection_evidence(flow):
     _,_,_,service,_,_=flow
     item={
         'id':'WH-O01-T11:2026:Connected Weakness:Q00-Q04-Q05',
@@ -91,11 +102,16 @@ def test_team_hypotheses_are_question_context_not_detection_evidence(flow):
     context,_=service.context(item,'',task='details')
     team=context['team_context']
     assert {'operational workload','work visibility','leadership communication'} <= set(team['hypothesis_topics'])
-    assert 'Question-generation context only' in team['scope']
-    assert 'do not force three mechanisms' in context['question_focus']
+    assert 'Potential Impact and employee questions only' in team['scope']
+    assert 'never evidence, observed facts or established causes' in team['scope']
+    assert 'plausible work conditions' in context['question_focus']
+    assert 'do not restrict the angles to a predefined purpose list' in context['question_focus']
+    assert 'Let employees confirm, reject or qualify' in context['question_focus']
+    assert 'without forcing the employee to explain a statistical or causal link' in context['question_focus']
+    assert 'question_plan' not in context
     assert len(context['question_examples']['examples'])==2
     assert all(example['scenario'].startswith('Illustrative:') for example in context['question_examples']['examples'])
-    assert 'Plausible mechanisms and team_context belong ONLY' in module.SYSTEM
+    assert 'team_context is\nillustrative vocabulary for this section and the questions, not independent evidence' in module.SYSTEM
 
 
 @pytest.mark.parametrize('kind', ['Score Difference','Unique Relationship','Connected Weakness','Connected Strength'])
@@ -111,7 +127,9 @@ def test_few_shot_examples_are_type_specific_illustrations(kind,flow):
     assert all(example['scenario'].startswith('Illustrative:') for example in examples)
     assert all(len(example['questions'])==3 for example in examples)
     assert all(question.endswith('?') for example in examples for question in example['questions'])
+    assert all(question.split()[0].rstrip(',') in {'What','When','Where','Which','How'} for example in examples for question in example['questions'])
     assert all('you' in question.lower() or 'your' in question.lower() for example in examples for question in example['questions'])
+    module.validate_question_framing([question for example in examples for question in example['questions']],strict=True)
     assert 'never findings or facts' in context['question_examples']['scope']
     if kind=='Score Difference':
         assert all('relationship detection is supplied' in example['scenario'] for example in examples)
@@ -321,7 +339,8 @@ def test_real_inventory_contexts_cover_all_four_types_and_multiple_team_years(tm
             context,sources=service.context(item,'Evening-shift handoffs were discussed, not verified as a cause.')
             assert context['analytical_facts']['team_id']==team and context['analytical_facts']['year']==year
             assert set(context['eligible_themes'])==set(item['questions'])
-            assert len({p['purpose'] for p in context['question_plan']})==3
+            assert 'question_plan' not in context
+            assert 'different plausible work conditions' in context['question_focus']
             seen.add(kind)
     assert len(seen)==4
 

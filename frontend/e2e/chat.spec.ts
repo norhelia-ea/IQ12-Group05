@@ -1,4 +1,4 @@
-import { cachedDetectionFixture } from "./ai-fixture";
+import { cachedDetectionFixture, detailsFixture } from "./ai-fixture";
 import { test, expect } from "@playwright/test";
 
 test.beforeEach(async ({ page }, info) => {
@@ -28,7 +28,7 @@ for (const width of [1440, 390]) {
       ).join("\n") +
       "\nA long unbroken reference: " +
       "reference".repeat(65) +
-      "\n\nSources: Gallup: Effective Team Conversations · p. 2\n\nFinal sentence is fully readable.";
+      "\n\nFinal sentence is fully readable.";
     const history = [{ id: 1, role: "assistant", content, citations }];
     // Browser fixtures exercise presentation only; never generate real AI output.
     await page.route(/\/api\/ai\/history\?/, (route) =>
@@ -76,6 +76,11 @@ for (const width of [1440, 390]) {
       "Follow-up answer.\n\n" + content,
     );
     await expect(messages.last().locator(".sources a")).toHaveCount(1);
+    const answerStart = await page.locator(".chat-history").evaluate((history) => {
+      const last = history.querySelector(".chat-message.assistant:last-child")!;
+      return last.getBoundingClientRect().top - history.getBoundingClientRect().top;
+    });
+    expect(Math.abs(answerStart)).toBeLessThan(8);
     // Check the actual layout bounds, not just DOM text presence.
     const layout = await page.locator(".chat-history").evaluate((element) => {
       const paragraphs = Array.from(
@@ -246,6 +251,31 @@ test('busy chat retries once, then offers a local retry without losing text',asy
   expect(attempts).toBe(2);
   await expect(input).toHaveValue('Keep this message');
   await expect(page.locator('.chat-alert').getByRole('button',{name:'Retry'})).toBeVisible();
+});
+
+test('a greeting can be sent while detection details are still generating',async({page})=>{
+  let finishDetails!:()=>void;
+  const pendingDetails=new Promise<void>(resolve=>{finishDetails=resolve;});
+  let chatMessage='';
+  await page.route(/\/api\/ai\/history\?/,route=>route.fulfill({json:[]}));
+  await page.route(/\/api\/ai\/details\/cached\?/,route=>route.fulfill({json:{available:false,details:null}}));
+  await page.route(/\/api\/ai\/details\?/,async route=>{
+    await pendingDetails;
+    await route.fulfill({json:detailsFixture()});
+  });
+  await page.route(/\/api\/ai\/chat\?/,route=>{
+    chatMessage=route.request().postDataJSON().message;
+    return route.fulfill({json:{answer:'Hi! How can I help?',citations:[]}});
+  });
+  try{
+    await page.goto('/');
+    await expect(page.getByText('Generating detection details and three questions…')).toBeVisible();
+    const input=page.getByRole('textbox',{name:'Message IQ12'});
+    await input.fill('hi');
+    await input.press('Enter');
+    await expect(page.locator('.chat-message.assistant')).toContainText('Hi! How can I help?');
+    expect(chatMessage).toBe('hi');
+  }finally{finishDetails();}
 });
 
 test('stale details notice is local and chat still succeeds',async({page})=>{

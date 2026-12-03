@@ -15,7 +15,7 @@ from docx.oxml.ns import qn
 from docx.shared import Inches, Pt, RGBColor
 
 FOREST='344237'; OLIVE='536747'; BODY='2F3A31'; SECONDARY='59634F'
-BLUE='2F6690'; ORANGE='C25E1F'; PALE='EFF3E9'; LINE='D5DCCB'
+POSITIVE='536747'; ORANGE='C25E1F'; PALE='EFF3E9'; LINE='D5DCCB'
 
 
 def _rgb(hex_value):return RGBColor.from_string(hex_value)
@@ -30,7 +30,7 @@ def chart_bytes(document, kind):
         gaps=[r['gap'] for r in rows]
         labels=[f"{r['question']} {r['short']}" for r in rows]
         positions=list(range(len(rows)))
-        ax.barh(positions,gaps,color=['#'+BLUE if g>=0 else '#'+ORANGE for g in gaps],height=.58)
+        ax.barh(positions,gaps,color=['#'+POSITIVE if g>=0 else '#'+ORANGE for g in gaps],height=.58)
         ax.set_yticks(positions,labels);ax.invert_yaxis()
         ax.axvline(0,color='#'+FOREST,linewidth=.8)
         ax.set_xlim(min(-1.7,min(gaps)-.12),max(1.1,max(gaps)+.12))
@@ -80,6 +80,9 @@ def _cell_padding(cell):
     for side in ('left','right'):
         edge=OxmlElement('w:'+side);edge.set(qn('w:w'),'75');edge.set(qn('w:type'),'dxa')
         margins.append(edge)
+    for side in ('top','bottom'):
+        edge=OxmlElement('w:'+side);edge.set(qn('w:w'),'55');edge.set(qn('w:type'),'dxa')
+        margins.append(edge)
 
 
 def _keep(row):
@@ -104,7 +107,7 @@ def _table(doc,columns,rows,kind='table',compact=False):
     table.autofit=False
     widths=[7.0/len(columns)]*len(columns)
     if len(columns)==5:widths=[2.05,1.25,1.25,1.25,1.2] if kind!='followup' else [1.75,1.75,1.15,1.4,.95]
-    if len(columns)==4:widths=[.65,1.5,4.0,.85] if kind=='actions' else [1.3,1.5,2.1,2.1]
+    if len(columns)==4:widths=[1.05,1.35,3.65,.95] if kind=='actions' else [1.3,1.5,2.1,2.1]
     if len(columns)==6:widths=[2.2,.8,.8,.7,1.2,1.3]
     for i,width in enumerate(widths):table.columns[i].width=Inches(width)
     for i,(cell,text) in enumerate(zip(table.rows[0].cells,columns)):
@@ -133,7 +136,7 @@ def _table(doc,columns,rows,kind='table',compact=False):
                 p.style='Normal';p.paragraph_format.space_after=Pt(0)
                 for run in p.runs:
                     run.font.size=Pt(9 if compact else 11)
-                    if str(value) in {'Above','Below'}:run.font.color.rgb=_rgb(BLUE if value=='Above' else ORANGE)
+                    if str(value) in {'Above','Below'}:run.font.color.rgb=_rgb(POSITIVE if value=='Above' else ORANGE)
         if isinstance(record,dict):
             p=row.cells[0].add_paragraph(record['wording']);p.style='Caption';p.paragraph_format.space_after=Pt(0)
             for run in p.runs:run.font.size=Pt(8 if compact else 9.5);run.font.color.rgb=_rgb(SECONDARY)

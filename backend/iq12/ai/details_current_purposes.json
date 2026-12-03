@@ -2,21 +2,25 @@
   "Score Difference": [
     {"number": 1, "purpose": "item_experience", "conversation_angle": "Explore one concrete experience of the selected survey theme without assuming the employee shares the team average."},
     {"number": 2, "purpose": "variation", "conversation_angle": "Explore a different situation or exception for the same theme; a contextual hypothesis is optional and must be refutable."},
-    {"number": 3, "purpose": "practice_preference", "conversation_angle": "Ask which concrete change or existing practice the employee would prefer for this theme; do not repeat the first question about past experience."}
+    {"number": 3, "purpose": "practice_preference", "conversation_angle": "Ask which concrete change or existing practice the employee would prefer for this theme; do not repeat the first question about past experience."},
+    {"number": 4, "purpose": "meaningful_exception", "conversation_angle": "Invite an exception or contrasting experience that helps interpret the single-item result without presuming the employee shares the team average."}
   ],
   "Connected Strength": [
     {"number": 1, "purpose": "valued_experience", "conversation_angle": "Explore a concrete experience involving one or more included themes without assuming every employee shares it."},
-    {"number": 2, "purpose": "work_context", "conversation_angle": "Explore a distinct condition or exception relevant to the relationship; any proposed explanation is refutable."},
-    {"number": 3, "purpose": "sustain_practice", "conversation_angle": "Learn which relevant practice the employee values and might want sustained, without claiming it caused the ratings."}
+    {"number": 2, "purpose": "work_context", "conversation_angle": "Ask directly about one plausible shared workplace condition. Do not ask the employee to connect two survey experiences in the same question; the condition may be rejected."},
+    {"number": 3, "purpose": "sustain_practice", "conversation_angle": "Learn which relevant practice the employee values and might want sustained, without claiming it caused the ratings."},
+    {"number": 4, "purpose": "specific_exception", "conversation_angle": "Explore an exception in one included experience that could help the manager understand when it is stronger or weaker, without asking the employee to interpret the correlation."}
   ],
   "Unique Relationship": [
     {"number": 1, "purpose": "experience_comparison", "conversation_angle": "Explore whether the included experiences feel connected or separate for this employee; no connection is a valid answer."},
     {"number": 2, "purpose": "context_or_exception", "conversation_angle": "Explore a distinct work situation or exception that may help interpret the association without asserting a cause."},
-    {"number": 3, "purpose": "employee_priority", "conversation_angle": "Learn what the employee wants understood about the included experiences, without asking them to explain benchmark statistics."}
+    {"number": 3, "purpose": "employee_priority", "conversation_angle": "Learn what the employee wants understood about the included experiences, without asking them to explain benchmark statistics."},
+    {"number": 4, "purpose": "distinct_factor", "conversation_angle": "Examine one included theme that may help interpret the relationship without treating stronger or weaker correlation as good or bad."}
   ],
   "Connected Weakness": [
     {"number": 1, "purpose": "concrete_experience", "conversation_angle": "Explore a concrete experience relevant to the included lower-rated themes without assuming a problem occurred."},
-    {"number": 2, "purpose": "possible_obstacle", "conversation_angle": "Test one relevant, refutable condition or obstacle if it adds insight; never present it as a team fact or cause."},
-    {"number": 3, "purpose": "employee_priority", "conversation_angle": "Learn what the employee most wants understood or considered about these experiences."}
+    {"number": 2, "purpose": "possible_obstacle", "conversation_angle": "Ask directly about one relevant, refutable shared workplace condition or obstacle; do not ask how one survey experience connects to another. Never present the condition as a team fact or cause."},
+    {"number": 3, "purpose": "employee_priority", "conversation_angle": "Explore one concrete priority for an included theme not already covered by the other questions; avoid a generic request to explain the whole finding."},
+    {"number": 4, "purpose": "specific_exception", "conversation_angle": "Explore a distinct exception in one included experience, allowing that the employee may not have encountered a problem; do not ask them to interpret the correlation."}
   ]
 }

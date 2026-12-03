@@ -137,6 +137,7 @@ function App() {
   const [chatRetryText,setChatRetryText]=useState("");
   const chatAlertRef=useRef<HTMLDivElement>(null);
   const chatHistoryRef=useRef<HTMLDivElement>(null);
+  const newChatAnswerRef=useRef(false);
   const chatInputRef=useRef<HTMLTextAreaElement>(null);
   const followLatestRef=useRef(true);
   const [chatExpanded,setChatExpanded]=useState(true);
@@ -298,6 +299,7 @@ function App() {
     setChatError(null);
     setChatNotice("");
     setChatRetryText("");
+    newChatAnswerRef.current=false;
     followLatestRef.current=true;
     if (!active) return;
     let live = true;
@@ -314,7 +316,12 @@ function App() {
   }, [active?.id, team, year]);
   useLayoutEffect(() => {
     const history=chatHistoryRef.current;
-    if (chatExpanded && history && followLatestRef.current) history.scrollTop=history.scrollHeight;
+    if (!chatExpanded || !history) return;
+    if (newChatAnswerRef.current) {
+      const answer=history.querySelector<HTMLElement>('.chat-message.assistant:last-child');
+      if (answer) history.scrollTop += answer.getBoundingClientRect().top-history.getBoundingClientRect().top;
+      newChatAnswerRef.current=false;
+    } else if (followLatestRef.current) history.scrollTop=history.scrollHeight;
   },[messages,chatExpanded]);
   useEffect(()=>{
     setChatError(null);
@@ -346,7 +353,7 @@ function App() {
   }
   async function send(explicitText?:string, allowBusyRetry=true) {
     const draft=explicitText ?? message;
-    if (!active || !draft.trim() || busy || notesAI.loading || notesAI.generating) return;
+    if (!active || !draft.trim() || busy) return;
     setBusy(true);
     setChatError(null);
     const text = draft;
@@ -368,6 +375,9 @@ function App() {
         } else throw e;
       }
       if (chatScope.current !== requestScope) return;
+      // Respect a manager who scrolled up to read earlier messages. Only
+      // follow the new answer when the chat was already at its latest turn.
+      newChatAnswerRef.current=followLatestRef.current;
       setMessages((p) => [
         ...p,
         { role: "user", content: text },
@@ -481,6 +491,7 @@ function App() {
                 <button
                   key={p}
                   className={page === p ? "nav-item active" : "nav-item"}
+                  aria-label={p}
                   onClick={() => {
                     setPage(p);
                     if(p==="Score Analysis" && !scoreVisited.current) {
@@ -490,8 +501,8 @@ function App() {
                   }}
                 >
                   <Icon size={18} />
-                  {p}
-                  {page === p && <span className="nav-dot" />}
+                  <span className="nav-item-label">{p}</span>
+                  {page === p && <span className="nav-dot" aria-hidden="true" />}
                 </button>
               );
             },
@@ -580,7 +591,7 @@ function App() {
                   ? "Turn your team’s engagement patterns into meaningful conversations."
                   : page === "Score Analysis"
                     ? "A clearer picture of your employee experience."
-                    : "Welcome back! Continue where you left off, make progress on a different team, or look at topline results with IQ12."}
+                    : <>Welcome back! Continue where you left off, make progress on a different team, or look at topline results with IQ<sup>12</sup>.</>}
               </p>
             </div>
             <div className="filters">
@@ -680,7 +691,7 @@ function App() {
                   <div className="question-toolbar">
                     <section className="question-selector panel">
                       <div className="section-header">
-                        <h3>
+                        <h3 className="workflow-step-title">
                           <span className="step-number">1</span> Select a
                           question
                         </h3>
@@ -774,7 +785,7 @@ function App() {
                     )}
                     <div className="explore-heading">
                       <div>
-                        <div className="section-overline">
+                        <div className="section-overline workflow-step-title">
                           <span className="step-number">2</span> REVIEW DETECTIONS
                         </div>
                         <h2>
@@ -929,7 +940,7 @@ function App() {
                         className={`panel details-panel${addressed ? " detection-addressed" : ""}`}
                       >
                         <div className="section-header">
-                          <h3>
+                          <h3 className="workflow-step-title">
                             <span className="step-number">3</span> Detection
                             details
                           </h3>
@@ -958,7 +969,9 @@ function App() {
                           <p role="status" className="ai-status">
                             <LoaderCircle className="spin" size={16} />
                             {notesAI.generating
-                              ? "Generating detection details and three questions…"
+                              ? notesAI.waiting
+                                ? "Waiting for another AI request to finish before generating details…"
+                                : "Generating detection details and three questions…"
                               : "Loading saved notes and AI…"}
                           </p>
                         )}
@@ -966,9 +979,9 @@ function App() {
                           <div className="ai-error" role="alert">
                             <p>
                               {notesAI.saved ? "Note saved. " : ""}
-                              {notesAI.error} Previous content and saved notes
-                              are preserved.
+                              IQ12 could not finish a verified explanation. Previous content and Saved Notes are preserved.
                             </p>
+                            <details><summary>Why wasn't it shown?</summary><p>{notesAI.error}</p></details>
                             <button
                               className="secondary-button"
                               disabled={notesAI.blocked || busy}
@@ -1116,11 +1129,11 @@ function App() {
                                 onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey&&!event.nativeEvent.isComposing&&event.nativeEvent.keyCode!==229){event.preventDefault();if(!event.repeat)void send();}}}
                                 aria-describedby="chat-keyboard-hint" placeholder="Ask IQ12 about this detection…" maxLength={4000}/>
                               <button className="primary-button" aria-label="Send message"
-                                disabled={busy || notesAI.loading || notesAI.generating || !message.trim()}
+                                disabled={busy || !message.trim()}
                                 onClick={()=>void send()}>
                                 {busy?<LoaderCircle size={17} className="spin"/>:<Send size={17}/>}</button>
                             </div>
-                            <small id="chat-keyboard-hint">{notesAI.loading || notesAI.generating ? "IQ12 is preparing this finding's details…" : "Enter to send · Shift + Enter for a new line"}</small>
+                            <small id="chat-keyboard-hint">Enter to send · Shift + Enter for a new line</small>
                             <small className="muted">Keep notes free of employee names and sensitive information.</small>
                             <div className="ai-disclaimer">AI supports exploration. Your judgment and your team’s experience guide the next step.</div>
                           </div>}
@@ -1138,7 +1151,7 @@ function App() {
                       </section>
                       <section className="panel suggestions-panel">
                         <div className="section-header">
-                          <h3>
+                          <h3 className="workflow-step-title">
                             <span className="step-number">4</span> Questions to
                             start a conversation
                           </h3>
@@ -1175,12 +1188,12 @@ function App() {
                         )}
                       </section>
                       <section className="panel chat-panel">
-                        <button type="button" className="chat-toggle" aria-expanded={notesExpanded}
+                        <h3 className="notes-step-heading"><button type="button" className="chat-toggle" aria-expanded={notesExpanded}
                           aria-controls="saved-notes-body" onClick={()=>setNotesExpanded(value=>!value)}>
-                          <span><span className="step-number">5</span> Chat with IQ<sup>12</sup></span><ChevronDown size={18}/>
-                        </button>
+                          <span className="workflow-step-title"><span className="step-number">5</span> Share your observations</span><ChevronDown size={18}/>
+                        </button></h3>
                         {notesExpanded && <div id="saved-notes-body">
-                          <p className="section-description">Ask the questions above. Then add your notes or context to help shape more suggested questions.</p>
+                          <p className="section-description">Save your observations to refresh Detection Details and Suggested Questions with additional context from your employee conversations.</p>
                           <details className="saved-notes" key={active.id}>
                             <summary>{notesAI.notes.length ? `Saved Notes (${notesAI.notes.length})` : "No Saved Notes"}</summary>
                             {[...notesAI.notes].reverse().map(note=><div className="saved-note-row" key={note.note_id}>

@@ -21,17 +21,17 @@
     {
       "scenario": "Illustrative: Human Resources, Q04 recognition and Q06 development have a stronger association than the benchmark; their score directions are not specified.",
       "questions": [
-        "Where, if anywhere, do recognition and encouragement of your development feel connected in your experience?",
+        "What connection, if any, do you notice between recognition or praise in the last seven days and encouragement of your development at work?",
         "What feedback, if any, has helped you understand development opportunities in your Human Resources work?",
         "What would you want your Human Resources team to understand about recognition and development in your experience?"
       ]
     },
     {
-      "scenario": "Illustrative: Clinical Operations, Q01 expectations and Q08 purpose have a weaker association than the benchmark; their score directions are not specified.",
+      "scenario": "Illustrative: Facilities and Operations, Q03 strengths utilization, Q04 recognition and Q07 employee voice have three qualifying pairwise associations that are stronger than their healthcare benchmark counterparts; average score directions are mixed.",
       "questions": [
-        "How clear are your work expectations when your tasks feel especially meaningful?",
-        "Where, if anywhere, do clear expectations and a sense of purpose feel separate in your work?",
-        "What part of your work feels most meaningful to you?"
+        "When you contribute your technical expertise to a maintenance or service-request decision, what helps you feel your input was considered?",
+        "What has your experience of recognition or praise for Facilities and Operations work been like in the last seven days?",
+        "What opportunities have you had to share your ideas about Facilities and Operations work?"
       ]
     }
   ],
@@ -39,17 +39,17 @@
     {
       "scenario": "Illustrative: Facilities and Operations, Q00 overall satisfaction, Q04 recognition and Q05 personal support all below benchmark with qualifying positive pairwise correlations.",
       "questions": [
-        "When, if at all, have you felt that your work was noticed in the past seven days?",
-        "Where, if anywhere, do recognition and feeling cared about seem connected in your experience?",
+        "What has your experience of recognition or praise been like in the last seven days?",
+        "What is your experience of support from others at work when priorities shift during a facilities request?",
         "What part of working in Facilities and Operations matters most to your overall satisfaction here?"
       ]
     },
     {
-      "scenario": "Illustrative: Nursing, Q02 materials and equipment and Q11 progress conversations both below benchmark with a qualifying positive correlation.",
+      "scenario": "Illustrative: Emergency Services, Q01 clear expectations and Q06 encouragement of development both below benchmark with a qualifying positive correlation.",
       "questions": [
-        "What has your access to the materials and equipment you need been like at work?",
-        "What topics, if any, came up when someone talked with you about your progress in the past six months?",
-        "What would you most want someone at work to understand about the support you need to do your job right?"
+        "What has your experience been with learning a new responsibility during an Emergency Services shift?",
+        "What helps you understand what is expected of you during a typical shift?",
+        "What encouragement for your development have you experienced at work?"
       ]
     }
   ],
@@ -57,17 +57,17 @@
     {
       "scenario": "Illustrative: Diagnostic Imaging, Q07 opinions, Q08 purpose and Q09 commitment to quality all above benchmark with qualifying positive pairwise correlations.",
       "questions": [
-        "When do you feel that your opinions count during decisions about your work?",
+        "What has your experience been with team discussions about quality in Diagnostic Imaging?",
         "What aspects of your work help you see its connection to the organization's purpose?",
         "Which team practice supporting quality work would you most want to keep?"
       ]
     },
     {
-      "scenario": "Illustrative: Information Technology, Q00 overall satisfaction and Q03 opportunities to use strengths both above benchmark with a qualifying positive correlation.",
+      "scenario": "Illustrative: Finance, Q02 access to resources and Q12 learning opportunities both above benchmark with a qualifying positive correlation.",
       "questions": [
-        "When do you feel most able to use your strengths at work?",
-        "What aspects of your workplace experience matter most to your overall satisfaction?",
-        "Which opportunity to use your abilities would you most want to preserve?"
+        "Which financial tools or resources have been most valuable in helping you develop new skills or take on more complex responsibilities?",
+        "What opportunities, if any, have recent budgeting or reporting projects given you to grow professionally?",
+        "What existing Finance practice would you most want the team to preserve as its responsibilities evolve?"
       ]
     }
   ]

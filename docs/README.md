@@ -1,10 +1,11 @@
 # IQ12 2.0 — Documentation index
 
-Navigation index created November 8, 2026. Documents remain in their existing locations. This index does not change requirements, approve decisions, or certify the version currently running on Render.
+Navigation index created November 8, 2026; updated for the December final-deliverable organization. This index does not change requirements, approve decisions, or certify the version currently running on Render.
 
 ## Start here
 
 - [Project README](../README.md): installation, startup, configuration and tests.
+- [Final deliverable validation](FINAL_DELIVERABLE_VALIDATION.md): current checks, publication exclusions, and limits.
 - [Render setup](RENDER.md): existing service configuration and storage limitations.
 - [Local/Render V2 alignment](RENDER_V2_ALIGNMENT.md): intended alignment and verification boundary.
 - [Architecture](ARCHITECTURE.md): application responsibilities and boundaries.
@@ -40,6 +41,8 @@ These records were written at different checkpoints. Consult their scope and dat
 
 ## AI and manager workflows
 
+- [Historical Detection Details / Suggested Questions 19.16 assessment](../archive/docs/previous_ai_reviews/AI_DETAILS_19_16_RELEASE_CANDIDATE.md): superseded review, retained as a comparison baseline.
+- [Current Suggested Questions 19.22 implementation](SUGGESTED_QUESTIONS_V19_22.md): active local prompt and validation scope.
 - [Definitive Details / Suggested Questions — Phase 1](DEFINITIVE_AI_DETAILS_PHASE1.md): candidate implemented and measured; not accepted for adoption. Current version remains the default.
 
 - [AI-generated reports](AI_GENERATED_REPORTS.md)
@@ -87,7 +90,7 @@ These preserve the implementation history; they are not a replacement for the cu
 
 ## Presentations
 
-- [Presentations folder](presentations/): commercial proposals and academic presentation materials. Proposed prices are not validated customer quotes or application requirements.
+- [Historical presentations](../archive/presentations/): commercial proposals retained for reference. Proposed prices are not validated customer quotes or application requirements.
 
 ## Workspace map and preservation rules
 
@@ -99,7 +102,8 @@ These preserve the implementation history; they are not a replacement for the cu
 | `knowledge/index/` | Packaged RAG index | Keep index and source references intact. |
 | `Goal Prompting/`, `RAG Model Documents/` | Requirements and reference sources | Keep filenames and locations; some are referenced directly by code. |
 | `runtime/`, including `runtime/local-v2/` | SQLite, Saved Notes, conversations, progress and local evidence | Do not relocate, reset or delete as cleanup. Local and hosted records are separate. |
-| `docs/`, `analysis/` | Documentation and investigation evidence | Use this index to navigate without moving files. |
+| `docs/`, `analysis/` | Documentation and investigation evidence | Current guidance stays in `docs/`; private raw evaluation captures stay ignored in `analysis/`. |
+| `archive/` | Superseded AI review and commercial presentation proposals | Historical provenance only; not an application or deployment input. |
 | `frontend/frontend/test-results/` | Three local Team Performance screenshots found during this review | Test artifacts, not a second frontend. Left untouched. |
 
-No application files, dataset files, databases, credentials, RAG resources or existing documents were moved to create this index. No Git operations or deployment are part of this organization task.
+The December organization moved two historical presentation decks and one untracked superseded AI review into `archive/`; it did not move application files, datasets, databases, credentials, or RAG resources. See [archive README](../archive/README.md). A GitHub submission, if later completed, does not deploy Render by itself when the service is set to manual deployment; verify the service setting before relying on that separation.

@@ -1,6 +1,37 @@
 import { test, expect } from "@playwright/test";
 import { detailsFixture } from "./ai-fixture";
 
+test("Detection Details waits for local AI contention and then completes", async ({page}) => {
+  let attempts=0;
+  await page.route(/\/api\/notes\?/,route=>route.fulfill({json:{notes:[],preserved_feedback:null}}));
+  await page.route(/\/api\/ai\/details\/cached\?/,route=>route.fulfill({json:{available:false,details:null}}));
+  await page.route(/\/api\/ai\/details\?/,route=>{
+    attempts++;
+    return attempts===1
+      ? route.fulfill({status:409,headers:{"Retry-After":"2"},json:{code:"ai_busy",detail:"Another AI request is in progress."}})
+      : route.fulfill({json:detailsFixture()});
+  });
+  await page.goto("/");
+  await expect(page.getByText("Waiting for another AI request to finish before generating details…")).toBeVisible();
+  await expect(page.locator(".details-columns")).toContainText("Browser fixture explanation 0.",{timeout:8000});
+  expect(attempts).toBe(2);
+  await expect(page.locator(".ai-error")).toHaveCount(0);
+});
+
+test("an unverified AI explanation stops with a neutral retry notice", async ({page}) => {
+  await page.route(/\/api\/notes\?/,route=>route.fulfill({json:{notes:[],preserved_feedback:null}}));
+  await page.route(/\/api\/ai\/details\/cached\?/,route=>route.fulfill({json:{available:false,details:null}}));
+  await page.route(/\/api\/ai\/details\?/,route=>route.fulfill({status:503,json:{detail:"The AI implied a causal effect unsupported by the supplied analysis."}}));
+  await page.goto("/");
+  const notice=page.locator(".ai-error");
+  await expect(notice).toContainText("IQ12 could not finish a verified explanation.");
+  await expect(notice.getByRole("button",{name:"Retry AI generation"})).toBeVisible();
+  await expect(notice).toHaveCSS("background-color","rgb(243, 245, 237)");
+  await expect(page.getByText("Generating detection details and three questions…")).toHaveCount(0);
+  await notice.locator("summary").click();
+  await expect(notice).toContainText("causal effect unsupported");
+});
+
 test("automatic AI, immediate notes, failure recovery, and exact local snapshot restore", async ({
   page,
 }) => {

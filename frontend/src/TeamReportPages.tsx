@@ -9,7 +9,7 @@ export type TeamDocument={scope:{team_name:string;year:number};audience:string;p
 
 function ReportTable({section}:{section:TeamSection}){
  const rows=section.rows??[];let last='';
- return <div className="team-report-table-scroll"><table className="team-report-table"><thead><tr>{section.columns?.map((c,i)=><th key={i}>{c}</th>)}</tr></thead><tbody>{rows.map((r,i)=>{
+ return <div className="team-report-table-scroll"><table className={`team-report-table team-report-${section.kind}`}><thead><tr>{section.columns?.map((c,i)=><th key={i}>{c}</th>)}</tr></thead><tbody>{rows.map((r,i)=>{
   if(Array.isArray(r))return <tr key={i}>{r.map((v,j)=><td key={j} className={v==='Above'?'status-above':v==='Below'?'status-below':''}>{v}</td>)}</tr>;
   const group=r.group!==last?r.group:null;last=r.group;
   return <Fragment key={i}>{group&&<tr className="report-group-row"><th colSpan={6}>{group}</th></tr>}<tr><th>{r.item}<small>{r.wording}</small></th><td>{r.score}</td><td>{r.benchmark}</td><td>{r.gap}</td><td>{r.change}</td><td className={r.status==='Above'?'status-above':r.status==='Below'?'status-below':''}>{r.status}</td></tr></Fragment>;
