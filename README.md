@@ -1,4 +1,4 @@
-# IQ12 2.0
+# IQ12
 
 IQ12 is an academic employee-engagement decision-support application for healthcare managers. It turns fictional annual Q12-style survey responses into transparent statistical findings, research-grounded explanations, and practical conversation starters. Managers **Connect** results across questions, **Understand** evidence and employee context, and **Improve** through documented conversations and follow-up. IQ12 extends the engagement framework; it is not affiliated with or a replacement for Gallup's survey service.
 
