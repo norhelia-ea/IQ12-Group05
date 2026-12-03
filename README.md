@@ -1,5 +1,7 @@
 # IQ12
 
+**Application:** [https://iq12-group05.onrender.com/](https://iq12-group05.onrender.com/)
+
 IQ12 is an academic employee-engagement decision-support application for healthcare managers. It turns fictional annual Q12-style survey responses into transparent statistical findings, research-grounded explanations, and practical conversation starters. Managers **Connect** results across questions, **Understand** evidence and employee context, and **Improve** through documented conversations and follow-up. IQ12 extends the engagement framework; it is not affiliated with or a replacement for Gallup's survey service.
 
 The current local application uses the **validated V2** profile, GWU Azure OpenAI **GPT-5.4**, and Detection Details/Suggested Questions prompt **19.22**. AI output quality remains subject to human review. No real employee or patient responses are included.
@@ -113,7 +115,7 @@ RAG Model Documents/      Curated and candidate research sources
 scripts/                  Startup, validation, data and index utilities
 tests/                    Python statistical, API, storage, AI contract tests
 docs/                     Current guidance and historical implementation reports
-archive/                  Superseded reviews and presentation proposals
+archive/                  Superseded AI review notes
 runtime/                  Local SQLite and mutable state (ignored by Git)
 analysis/                 Private evaluation captures (ignored by Git)
 ```

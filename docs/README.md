@@ -88,10 +88,6 @@ These preserve the implementation history; they are not a replacement for the cu
 
 - [Completion follow-up checkpoint](V2_COMPLETION_REPORT.md)
 
-## Presentations
-
-- [Historical presentations](../archive/presentations/): commercial proposals retained for reference. Proposed prices are not validated customer quotes or application requirements.
-
 ## Workspace map and preservation rules
 
 | Location | Purpose | Organization boundary |
