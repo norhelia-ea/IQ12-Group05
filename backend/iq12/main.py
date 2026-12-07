@@ -356,6 +356,15 @@ def save_note(body:NoteInput,team_id:str,finding_id:str,year:int=Query(ge=2022,l
         raise HTTPException(409,"Note identifier is already in use") from None
     return notes(team_id,finding_id,year,person)
 
+@app.delete("/api/notes/{note_id}")
+def delete_note(note_id:str,team_id:str,finding_id:str,year:int=Query(ge=2022,le=2026),person=Depends(profile)):
+    item=finding(team_id,year,finding_id,person)
+    if not item["displayed"]:
+        raise HTTPException(409,"This finding is preserved internally but is not displayed")
+    if not store().delete_note(team_id,year,finding_id,note_id):
+        raise HTTPException(404,"Saved Note not found for this finding")
+    return notes(team_id,finding_id,year,person)
+
 @app.get("/api/ai/snapshots/{snapshot_id}")
 def snapshot(snapshot_id:str,team_id:str,finding_id:str,year:int=Query(ge=2022,le=2026),person=Depends(profile)):
     finding(team_id,year,finding_id,person)
@@ -373,6 +382,11 @@ def snapshot(snapshot_id:str,team_id:str,finding_id:str,year:int=Query(ge=2022,l
 def history(team_id:str,finding_id:str,year:int=Query(ge=2022,le=2026),person=Depends(profile)):
     finding(team_id,year,finding_id,person)
     return ai().history(team_id,year,finding_id)
+
+@app.delete("/api/ai/history")
+def clear_chat_history(team_id:str,finding_id:str,year:int=Query(ge=2022,le=2026),person=Depends(profile)):
+    finding(team_id,year,finding_id,person)
+    return {"cleared":store().clear_history(team_id,year,finding_id)}
 
 @app.post("/api/ai/chat")
 def chat(body:ChatInput,team_id:str,finding_id:str,year:int=Query(ge=2022,le=2026),person=Depends(profile)):

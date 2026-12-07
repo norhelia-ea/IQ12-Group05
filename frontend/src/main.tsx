@@ -21,6 +21,7 @@ import {
   Settings2,
   ShieldCheck,
   Sparkles,
+  Trash2,
   UsersRound,
   UserRound,
   UserRoundX,
@@ -141,6 +142,8 @@ function App() {
   const chatInputRef=useRef<HTMLTextAreaElement>(null);
   const followLatestRef=useRef(true);
   const [chatExpanded,setChatExpanded]=useState(true);
+  const [clearingChat,setClearingChat]=useState(false);
+  const chatMutationRef=useRef(0);
   const [notesExpanded,setNotesExpanded]=useState(true);
   const [evidence, setEvidence] = useState<any>(null),
     [questionModal, setQuestionModal] = useState(""),
@@ -294,6 +297,7 @@ function App() {
       ? "All teams"
       : (boot?.teams.find((t) => t.team_id === team)?.team_name ?? "");
   useEffect(() => {
+    const revision=chatMutationRef.current;
     setMessages([]);
     setMessage("");
     setChatError(null);
@@ -305,7 +309,7 @@ function App() {
     let live = true;
     api<Message[]>("/ai/history?" + params(team, year, active.id))
       .then((data) => {
-        if (live) setMessages(data);
+        if (live && revision===chatMutationRef.current) setMessages(data);
       })
       .catch((e) => {
         if (live) setChatError(describeChatError(e));
@@ -398,6 +402,31 @@ function App() {
       if (chatScope.current === requestScope) setChatError(describeChatError(e));
     } finally {
       setBusy(false);
+    }
+  }
+  async function clearChat() {
+    if (!active || !messages.length || busy || clearingChat) return;
+    if (!window.confirm("Clear this conversation? Its messages and citations will be permanently deleted.")) return;
+    const requestScope=chatScope.current;
+    setClearingChat(true);
+    setChatError(null);
+    try {
+      await api<{cleared:number}>("/ai/history?"+params(team,year,active.id),undefined,"DELETE");
+      if (chatScope.current!==requestScope) return;
+      chatMutationRef.current+=1;
+      setMessages([]);
+      setMessage("");
+      setChatNotice("");
+      setChatRetryText("");
+      followLatestRef.current=true;
+    } catch(e) {
+      if (chatScope.current===requestScope) setChatError(
+        e instanceof APIError && e.status===401
+          ? describeChatError(e)
+          : {message:"Could not clear this conversation. Its messages are still available; please try again.",retry:false,kind:"other"},
+      );
+    } finally {
+      setClearingChat(false);
     }
   }
   function fillChatPrompt(text:string) {
@@ -1102,10 +1131,14 @@ function App() {
                           </details>
                         )}
                         <section className="detection-chat" aria-label="Understand this detection">
-                          <button type="button" className="chat-toggle" aria-expanded={chatExpanded}
-                            aria-controls="detection-chat-body" onClick={()=>setChatExpanded(value=>!value)}>
-                            <span>Understand this detection</span><ChevronDown size={18}/>
-                          </button>
+                          <div className="detection-chat-header">
+                            <button type="button" className="chat-toggle" aria-expanded={chatExpanded}
+                              aria-controls="detection-chat-body" onClick={()=>setChatExpanded(value=>!value)}>
+                              <span>Understand this detection</span><ChevronDown size={18}/>
+                            </button>
+                            <button type="button" className="text-button clear-chat-button" disabled={!messages.length || busy || clearingChat}
+                              onClick={()=>void clearChat()}><Trash2 size={14}/> Clear chat</button>
+                          </div>
                           {chatExpanded && <div id="detection-chat-body" className="detection-chat-body">
                             <div className="chat-prompts">
                               <button type="button" onClick={()=>fillChatPrompt(dynamicsPrompt(active))}>Suggest Possible Dynamics</button>
@@ -1212,6 +1245,10 @@ function App() {
                                 title={note.snapshot_id ? "Restore the first successful AI output using this note and its predecessors" : "No successful AI snapshot was recorded for this note"}
                                 disabled={!note.snapshot_id || notesAI.blocked}
                                 onClick={()=>note.snapshot_id && notesAI.restore(note.snapshot_id)}><History size={18}/></button>
+                              <button className="icon-button" aria-label="Delete Saved Note" title="Delete this Saved Note"
+                                disabled={notesAI.blocked} onClick={()=>{
+                                  if(window.confirm("Delete this Saved Note permanently?")) void notesAI.deleteNote(note.note_id);
+                                }}><Trash2 size={17}/></button>
                               {!note.snapshot_id && <small>AI snapshot not available</small>}
                             </div>)}
                           </details>
@@ -1504,7 +1541,7 @@ function App() {
                       <h2>
                         Uncover the Relationships.
                         <br />
-                        Find a Solution
+                        Find a Solution.
                       </h2>
                       <p>
                         Explore the results. Follow the connections.
@@ -1937,8 +1974,10 @@ function DotPlot({ data }: { data: ScoreSummary }) {
         ))}
         {data.organization_means && (
           <span>
-            <i style={{ background: "#ac8171" }} />
-            Organization mean △
+            <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true" focusable="false">
+              <path d="M4,0 l-4,8 h8 Z" fill="#ac8171" />
+            </svg>
+            Organization mean
           </span>
         )}
         <button type="button" className="text-button dotplot-show-all" onClick={() => setHiddenTeams(new Set())}>

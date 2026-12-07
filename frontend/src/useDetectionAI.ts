@@ -149,6 +149,21 @@ export function useDetectionAI(team: string, year: number, findingId?: string) {
       update(id, { saving: false });
     }
   }
+  async function deleteNote(noteId: string) {
+    if (!findingId || blocked) return;
+    const id = findingId;
+    update(id, { loading: true, error: "", saved: false });
+    try {
+      const saved = await api<NotesResponse>(
+        `/notes/${encodeURIComponent(noteId)}?${query}`, undefined, "DELETE",
+      );
+      if (currentScope.current === query) update(id, saved);
+    } catch (e) {
+      if (currentScope.current === query) update(id, { error: (e as Error).message });
+    } finally {
+      update(id, { loading: false });
+    }
+  }
   async function restore(snapshotId: string) {
     if (!findingId || blocked) return;
     // Restoring history must not erase a failed current regeneration/retry state.
@@ -177,6 +192,7 @@ export function useDetectionAI(team: string, year: number, findingId?: string) {
     displayed: view.historical?.details ?? view.details,
     setDraft: (draft: string) => update(key, { draft, saved: false }),
     saveNote,
+    deleteNote,
     restore,
     current: () => update(key, { historical: undefined }),
     clearNotice: () => update(key, { notice: "" }),

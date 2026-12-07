@@ -44,7 +44,7 @@ test.beforeEach(async({page,baseURL})=>{
 });
 test.afterEach(()=>expect(unexpected).toEqual([]));
 const legend=(page:any)=>page.getByRole('group',{name:'Visible teams',exact:true});
-const triangles=(page:any)=>page.locator('.dotplot svg path');
+const triangles=(page:any)=>page.locator('.dotplot > svg path');
 const markerPaths=(page:any)=>triangles(page).evaluateAll((els:Element[])=>els.map(e=>e.getAttribute('d')));
 
 test('all teams start visible; toggles are independent, retain colors and make no API requests',async({page})=>{
@@ -76,8 +76,19 @@ test('hide every team; organization mean stays visible and unchanged; Show All a
   await expect(triangles(page)).toHaveCount(13);
   for(const triangle of await triangles(page).all())await expect(triangle).toBeVisible();
   expect(await markerPaths(page)).toEqual(paths);
-  await expect(group.getByText('Organization mean △',{exact:true})).toBeVisible();
+  const organization=group.getByText('Organization mean',{exact:true});
+  await expect(organization).toBeVisible();
+  await expect(organization.locator('i')).toHaveCount(0);
+  await expect(organization.locator('svg path')).toHaveAttribute('d','M4,0 l-4,8 h8 Z');
+  await expect(organization.locator('svg path')).toHaveAttribute('fill','#ac8171');
+  await expect(group.getByRole('button',{name:'Organization mean'})).toHaveCount(0);
+  await expect(group.getByRole('button',{name:'Clear All',exact:true})).toBeVisible();
   expect(requests.length).toBe(before);
+  await group.getByRole('button',{name:'Show All',exact:true}).click();
+  await expect(page.locator('.dotplot circle')).toHaveCount(143);
+  await group.getByRole('button',{name:'Clear All',exact:true}).click();
+  await expect(page.locator('.dotplot circle')).toHaveCount(0);
+  await expect(triangles(page)).toHaveCount(13);
   await group.getByRole('button',{name:'Show All',exact:true}).click();
   await expect(page.locator('.dotplot circle')).toHaveCount(143);
   await group.getByRole('button',{name:'Nursing',exact:true}).click();

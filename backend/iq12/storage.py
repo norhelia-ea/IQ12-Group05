@@ -122,6 +122,22 @@ class Store:
             db.execute("INSERT INTO saved_notes_v2(note_id,team_id,year,finding_id,text,saved_by,saved_at) VALUES (?,?,?,?,?,?,?)", (note_id,team_id,year,finding_id,text,actor,now))
             db.execute("INSERT INTO events_v2(finding_id,team_id,year,kind,feedback,actor,created_at) VALUES (?,?,?,?,?,?,?)", (finding_id,team_id,year,"note",text,actor,now))
 
+    def delete_note(self, team_id, year, finding_id, note_id):
+        """Delete one scoped note and its matching activity entry; retain AI history."""
+        with self.db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute(
+                "SELECT text,saved_by,saved_at FROM saved_notes_v2 WHERE team_id=? AND year=? AND finding_id=? AND note_id=?",
+                (team_id, year, finding_id, note_id),
+            ).fetchone()
+            if row is None:
+                return False
+            db.execute("DELETE FROM saved_notes_v2 WHERE team_id=? AND year=? AND finding_id=? AND note_id=?",
+                       (team_id, year, finding_id, note_id))
+            db.execute("DELETE FROM events_v2 WHERE team_id=? AND year=? AND finding_id=? AND kind='note' AND feedback=? AND actor=? AND created_at=?",
+                       (team_id, year, finding_id, row['text'], row['saved_by'], row['saved_at']))
+            return True
+
     def note_context(self, team_id, year, finding_id):
         notes = self.notes(team_id,year,finding_id)
         previous = self.detection_states(team_id,year).get(finding_id,{}).get("feedback","")
@@ -224,6 +240,16 @@ class Store:
         with self.db() as db:
             rows = db.execute("SELECT m.id,m.role,m.content,m.created_at,c.payload FROM messages m LEFT JOIN message_citations c ON c.message_id=m.id WHERE m.team_id=? AND m.year=? AND m.finding_id=? ORDER BY m.id",(team_id,year,finding_id))
             return [{k:r[k] for k in ['id','role','content','created_at']} | {'citations':json.loads(r['payload']) if r['payload'] else []} for r in rows]
+
+    def clear_history(self, team_id, year, finding_id):
+        """Remove only this finding's chat and its citations and chat activity."""
+        scope = (team_id, year, finding_id)
+        with self.db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("DELETE FROM message_citations WHERE message_id IN (SELECT id FROM messages WHERE team_id=? AND year=? AND finding_id=?)", scope)
+            removed = db.execute("DELETE FROM messages WHERE team_id=? AND year=? AND finding_id=?", scope).rowcount
+            db.execute("DELETE FROM events_v2 WHERE team_id=? AND year=? AND finding_id=? AND kind='chat'", scope)
+            return removed
 
     def save_messages(self, team_id, year, finding_id, message, answer, citations=None):
         with self.db() as db:

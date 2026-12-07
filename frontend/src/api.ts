@@ -6,12 +6,12 @@ export class APIError extends Error {
   }
 }
 
-export async function api<T>(path: string, body?: unknown): Promise<T> {
+export async function api<T>(path: string, body?: unknown, method?: "DELETE"): Promise<T> {
   const response = await fetch("/api" + path, {
     credentials: "same-origin",
     headers: body === undefined ? {} : { "Content-Type": "application/json" },
     ...(body === undefined
-      ? {}
+      ? (method ? { method } : {})
       : { method: "POST", body: JSON.stringify(body) }),
   });
   if (!response.ok) {

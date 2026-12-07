@@ -2946,6 +2946,9 @@ button:focus-visible, a:focus-visible, select:focus-visible, textarea:focus-visi
 }
 .network-context > span { border-right: 0; }
 .detection-chat { border-top: 1px solid var(--line); margin-top: 1.25rem; padding-top: 1rem; min-width: 0; }
+.detection-chat-header { display: flex; align-items: center; gap: .75rem; min-width: 0; }
+.detection-chat-header .chat-toggle { flex: 1; min-width: 0; }
+.clear-chat-button { display: inline-flex; align-items: center; gap: .3rem; flex-shrink: 0; white-space: nowrap; }
 .chat-toggle {
   width: 100%; display: flex; align-items: center; justify-content: space-between;
   gap: .75rem; padding: .3rem 0; text-align: left; color: var(--forest);
