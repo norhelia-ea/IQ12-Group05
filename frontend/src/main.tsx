@@ -448,6 +448,13 @@ function App() {
   const performanceNoteStatus = performanceTeam
     ? scoreNoteStatusForTeam(performanceTeam.team_id, "Team Performance")
     : undefined;
+  useEffect(() => {
+    if (boot && page === "Score Analysis" && !loading &&
+        scores?.team_id === team && scores?.year === year && performanceTeam) {
+      void generateScoreNotes("Team Performance", false, performanceTeam.team_id);
+    }
+  }, [boot, page, loading, scores?.team_id, scores?.year, team, year,
+      performanceTeam?.team_id, generateScoreNotes]);
   const questionOrder = [
     ...Array.from(
       { length: 12 },
@@ -1461,7 +1468,7 @@ function App() {
                               <p>{performanceNote.what_it_means}</p>
                               <Sources citations={performanceNote.citations} />
                             </>
-                          ) : (
+                          ) : performanceNoteStatus?.error ? (
                             <button
                               className="text-button"
                               disabled={busy}
@@ -1470,8 +1477,10 @@ function App() {
                               }
                             >
                               <Sparkles size={13} />
-                              Generate team notes
+                              Retry team notes
                             </button>
+                          ) : !performanceNoteStatus?.loading && (
+                            <p role="status">Preparing team notes…</p>
                           )}
                           <button
                             className="secondary-button"

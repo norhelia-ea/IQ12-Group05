@@ -38,7 +38,10 @@ export function useScoreNotes({enabled, profile, team, year, questions}: {
     const ids = group === "Team Performance" ? questions.map(q=>q.id) : groups.get(group);
     if (!ids?.length || active.current !== scope) return Promise.resolve();
     const key = `${profile}:${selectedTeam}:${year}:${group}`;
-    const existing = pending.current.get(key);
+    // A request queued from All Teams can be canceled when the filter changes
+    // to that same team; it must not block the new scope's request.
+    const flightKey = `${scope}:${key}`;
+    const existing = pending.current.get(flightKey);
     if (existing) return existing;
     setStates(p => ({...p, [key]: {loading: true, error: ''}}));
     const task = queue.current.then(async () => {
@@ -76,9 +79,9 @@ export function useScoreNotes({enabled, profile, team, year, questions}: {
         }
       }
     });
-    pending.current.set(key, task);
+    pending.current.set(flightKey, task);
     queue.current = task;
-    void task.then(() => pending.current.delete(key));
+    void task.then(() => pending.current.delete(flightKey));
     return task;
   }, [groups, profile, scope, team, year, questions]);
   useEffect(() => {

@@ -2,6 +2,7 @@
 import {test, expect} from '@playwright/test';
 import {cachedDetectionFixture, detailsFixture} from './ai-fixture';
 const groups=[['Q00'],['Q01','Q02'],['Q03','Q04','Q05','Q06'],['Q07','Q08','Q09','Q10'],['Q11','Q12']];
+const performanceQuestions=['Q00',...Array.from({length:12},(_,i)=>`Q${String(i+1).padStart(2,'0')}`)];
 
 test('entry automatically loads Q00 and four hierarchy panels; revisits check the cache',async({page})=>{
  await cachedDetectionFixture(page);
@@ -16,17 +17,21 @@ test('entry automatically loads Q00 and four hierarchy panels; revisits check th
  await page.goto('/');await expect(page.getByRole('heading',{name:'Exploring Q00',exact:true})).toBeVisible();expect(calls).toHaveLength(0);
  await page.getByRole('button',{name:'Score Analysis',exact:true}).click();
  await expect(page.locator('.score-note-card').getByRole('button',{name:'Refresh notes',exact:true})).toHaveCount(5);
- expect(calls.map(c=>c.questions)).toEqual(groups);
- expect(calls).toEqual(groups.map(questions=>({team:'all',year:'2026',questions,refresh:false})));
+ await expect.poll(()=>calls.length).toBe(6);
+ expect(calls.map(c=>c.questions)).toEqual([...groups,performanceQuestions]);
+ expect(calls).toEqual([...groups.map(questions=>({team:'all',year:'2026',questions,refresh:false})),
+  {team:'WH-O01-T01',year:'2026',questions:performanceQuestions,refresh:false}]);
+ await expect(page.locator('.team-performance-details')).toContainText('Browser fixture explanation 6.');
+ await expect(page.getByRole('button',{name:'Generate team notes'})).toHaveCount(0);
  expect(maxConcurrent).toBe(1);
  await page.getByRole('button',{name:'Home',exact:true}).click();
  await page.getByRole('button',{name:'Score Analysis',exact:true}).click();
- await expect.poll(()=>calls.length).toBe(10);
+ await expect.poll(()=>calls.length).toBe(12);
  await expect(page.locator('.score-note-card').getByRole('status')).toHaveCount(0);
  expect(calls.every(c=>c.refresh===false)).toBe(true);
  await page.locator('.score-note-card').first().getByRole('button',{name:'Refresh notes',exact:true}).click();
- await expect.poll(()=>calls.length).toBe(11);
- expect(calls[10].refresh).toBe(true);
+ await expect.poll(()=>calls.length).toBe(13);
+ expect(calls[12].refresh).toBe(true);
 });
 
 test('changing scope cancels queued categories and isolates a late response',async({page})=>{
@@ -51,7 +56,7 @@ test('changing scope cancels queued categories and isolates a late response',asy
  }
  expect(calls[0]).toEqual({team:'all',year:'2026',questions:['Q00']});
  expect(calls.filter(c=>c.team==='all')).toHaveLength(1);
- expect(calls.filter(c=>c.team==='WH-O01-T02'&&c.year==='2025').map(c=>c.questions)).toEqual(groups);
+ expect(calls.filter(c=>c.team==='WH-O01-T02'&&c.year==='2025').map(c=>c.questions)).toEqual([...groups,performanceQuestions]);
 });
 
 test('failed automatic generation does not loop and failed refresh preserves the previous notes',async({page})=>{
@@ -66,13 +71,13 @@ test('failed automatic generation does not loop and failed refresh preserves the
  const cards=page.locator('.score-note-card'),first=cards.first();
  await expect(first.getByRole('alert')).toContainText('Offline notes failure');
  await expect(cards.last().getByRole('button',{name:'Refresh notes',exact:true})).toBeVisible();
- expect(calls).toHaveLength(5);
+ await expect.poll(()=>calls.length).toBe(6);
  fail=false;await first.getByRole('button',{name:'Retry notes',exact:true}).click();
- await expect(first).toContainText('Browser fixture explanation 7.');expect(calls[5].refresh).toBe(false);
+ await expect(first).toContainText('Browser fixture explanation 7.');expect(calls[6].refresh).toBe(false);
  fail=true;await first.getByRole('button',{name:'Refresh notes',exact:true}).click();
  await expect(first.getByRole('alert')).toContainText('Offline notes failure');
- await expect(first).toContainText('Browser fixture explanation 7.');expect(calls[6].refresh).toBe(true);
- expect(calls).toHaveLength(7);
+ await expect(first).toContainText('Browser fixture explanation 7.');expect(calls[7].refresh).toBe(true);
+ expect(calls).toHaveLength(8);
 });
 
 test('local AI contention waits visibly then loads all categories without manual retry',async({page})=>{
@@ -90,7 +95,8 @@ test('local AI contention waits visibly then loads all categories without manual
  await expect(cards.first().getByRole('alert')).toHaveCount(0);expect(calls).toHaveLength(1);
  busy=false;
  await expect(cards.getByRole('button',{name:'Refresh notes',exact:true})).toHaveCount(5);
- expect(calls.map(c=>c.qs)).toEqual(['Q00','Q00','Q01,Q02','Q03,Q04,Q05,Q06','Q07,Q08,Q09,Q10','Q11,Q12']);
+ await expect.poll(()=>calls.length).toBe(7);
+ expect(calls.map(c=>c.qs)).toEqual(['Q00','Q00','Q01,Q02','Q03,Q04,Q05,Q06','Q07,Q08,Q09,Q10','Q11,Q12',performanceQuestions.join(',')]);
  expect(calls.every(c=>c.refresh===false)).toBe(true);
 });
 
@@ -107,7 +113,7 @@ test('changing team cancels deferred busy requests from the previous scope',asyn
  await page.getByLabel('Team',{exact:true}).selectOption('WH-O01-T01');
  await expect(page.locator('.score-note-card').getByRole('button',{name:'Refresh notes',exact:true})).toHaveCount(5);
  expect(calls.filter(c=>c.team==='all')).toHaveLength(1);
- expect(calls.filter(c=>c.team==='WH-O01-T01')).toHaveLength(5);
+ await expect.poll(()=>calls.filter(c=>c.team==='WH-O01-T01').length).toBe(6);
  for(const card of await page.locator('.score-note-card').all())await expect(card).toContainText('Nursing-scoped offline notes fixture.');
 });
 
